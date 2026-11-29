@@ -1,3 +1,5 @@
+import { isMeetingUrl } from "./links";
+
 const TZ = "Asia/Colombo";
 
 export function formatSlt(iso: string): string {
@@ -28,11 +30,23 @@ export function durationMins(startIso: string, endIso: string): number {
 }
 
 export function sltInputParts(iso: string): { date: string; start: string } {
-  const d = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
-  const t = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+  const d = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(iso));
+
+  const t = new Intl.DateTimeFormat("en-GB", {
+    timeZone: TZ,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(iso));
+
   return { date: d, start: t };
 }
 
 export function safeHttpsLink(link: string | null | undefined): string | null {
-  return link && /^https:\/\/\S+$/.test(link) ? link : null;
+  return link && isMeetingUrl(link) ? link : null;
 }

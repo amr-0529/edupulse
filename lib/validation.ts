@@ -1,3 +1,4 @@
+import { isMeetingUrl } from "./links";
 import { z } from "zod";
 
 /** Validation rules from the SRS. Used on client AND server (FR-16.1). */
@@ -22,9 +23,16 @@ export const studentProfileSchema = z.object({
   fullName: z.string().trim().min(2, "Name must be 2–60 characters.").max(60, "Name must be 2–60 characters."),
   institution: z.string().trim().min(1, "Institution is required.").max(100),
   fieldOfStudy: z.string().trim().min(1, "Field of study is required.").max(100),
+  customField: z.preprocess(
+    (value) => value === null ? undefined : value,
+    z.string().trim().max(100).optional()
+  ),
   yearOfStudy: z.string().trim().min(1, "Year of study is required.").max(30),
   interests: z.string().trim().min(1, "Add at least one interest.").max(200, "Interests: up to 200 characters."),
   bio: z.string().trim().max(500, "Bio can be up to 500 characters."),
+}).refine(data => data.fieldOfStudy !== "custom" || (data.customField && data.customField.length > 0), {
+  message: "Please specify your custom field.",
+  path: ["customField"]
 });
 
 export function parseSkills(raw: string): string[] {
@@ -38,6 +46,8 @@ export function parseSkills(raw: string): string[] {
   );
 }
 
+const linkedInProfile = /^https:\/\/(?:(?:[a-z]{2,3})\.)?linkedin\.com\/in\/[a-z0-9_%.-]+\/?(?:[?#][^\s]*)?$/i;
+
 export const mentorProfileSchema = z.object({
   fullName: z.string().trim().min(2, "Name must be 2–60 characters.").max(60, "Name must be 2–60 characters."),
   headline: z.string().trim().min(1, "Headline is required.").max(120, "Headline: up to 120 characters."),
@@ -49,9 +59,12 @@ export const mentorProfileSchema = z.object({
     .int("Enter a whole number.")
     .min(0, "Years must be 0–60.")
     .max(60, "Years must be 0–60."),
-  categoryId: z.string().min(1, "Choose a mentoring field."),
-  customCategory: z.string().trim().max(100).optional(),
-  linkedinUrl: z.string().trim().refine((v) => v === "" || /^https:\/\/[^\s]+$/.test(v), "Enter a valid URL starting with https://").optional().or(z.literal("")),
+  categoryId: z.union([z.literal("custom"), z.string().uuid()], { errorMap: () => ({ message: "Choose a mentoring field." }) }),
+  customCategory: z.preprocess(
+    (value) => value === null ? undefined : value,
+    z.string().trim().max(100).optional()
+  ),
+  linkedinUrl: z.string().trim().max(300).regex(linkedInProfile, "Enter your LinkedIn profile URL (https://www.linkedin.com/in/your-name)."),
   skills: z.array(z.string().max(40, "Each skill: up to 40 characters.")).min(1, "Add at least one skill.").max(10, "Up to 10 skills."),
   bio: z.string().trim().max(800, "Bio can be up to 800 characters."),
   acceptingStudents: z.boolean(),
@@ -76,6 +89,9 @@ export function validateSlot(date: string, start: string, end: string, now: Date
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end)) {
     return "Enter a date, start time and end time.";
   }
+  const calendarDay = new Date(date + "T00:00:00Z");
+  if (Number.isNaN(calendarDay.getTime()) || calendarDay.toISOString().slice(0, 10) !== date ||
+      ![start, end].every((t) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t))) return "Enter a valid date and time.";
   const s = new Date(slotToIso(date, start));
   const e = new Date(slotToIso(date, end));
   if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return "Enter a valid date and time.";
@@ -108,7 +124,7 @@ export const meetingLinkSchema = z
   .string()
   .trim()
   .max(300, "Link: up to 300 characters.")
-  .refine((v) => v === "" || /^https:\/\/\S+$/.test(v), "Enter a valid link that starts with https://");
+  .refine((value) => value === "" || isMeetingUrl(value), "Enter a valid HTTPS meeting URL.");
 
 export const feedbackSchema = z.object({
   sessionId: z.string().uuid(),
@@ -135,17 +151,20 @@ export const newPasswordSchema = z
   .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "The passwords do not match." });
 
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
-export const AVATAR_MAX_INPUT_BYTES = 10 * 1024 * 1024;
+export const AVATAR_MAX_INPUT_BYTES = AVATAR_MAX_BYTES;
 export const AVATAR_TYPES = ["image/jpeg", "image/png"] as const;
+
 export function validateAvatarFile(type: string, size: number): string | null {
   if (!(AVATAR_TYPES as readonly string[]).includes(type)) return "Use a JPG or PNG image.";
-  if (size > AVATAR_MAX_INPUT_BYTES) return "Choose an image smaller than 10 MB.";
+  if (size > AVATAR_MAX_INPUT_BYTES) return "Choose a JPG or PNG up to 2 MB.";
   if (size === 0) return "The image is empty.";
   return null;
 }
+
 export function validateAvatarOutput(size: number): string | null {
   return size > AVATAR_MAX_BYTES ? "The photo is still larger than 2 MB. Please choose a smaller image." : null;
 }
+
 export function isOwnAvatarPath(userId: string, path: string): boolean {
   return new RegExp(`^${userId}/[0-9]{10,16}\\.(jpg|png)$`).test(path);
 }
@@ -154,9 +173,11 @@ export function formErrors<T extends z.ZodTypeAny>(schema: T, input: unknown): R
   const r = schema.safeParse(input);
   return r.success ? null : fieldErrorsFrom(r.error);
 }
+
 export function registerInput(fd: FormData) {
   return { fullName: fd.get("fullName") ?? "", email: fd.get("email") ?? "", password: fd.get("password") ?? "", role: fd.get("role") ?? "" };
 }
+
 export function loginInput(fd: FormData) {
   return { email: fd.get("email") ?? "", password: fd.get("password") ?? "" };
 }
