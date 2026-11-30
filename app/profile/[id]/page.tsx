@@ -1,81 +1,179 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { requireRole } from "@/lib/auth";
+import { requireProfile } from "@/lib/auth";
 import { Avatar } from "@/components/Shell";
 import { ReportUser } from "@/components/session-ui";
-import { formatDate } from "@/lib/format";
+import { HOME_BY_ROLE } from "@/lib/types";
+import { safeHttpsLink } from "@/lib/format";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export default async function UniversalProfile({ params }: { params: Promise<{ id: string }> }) {
+export default async function UniversalProfile({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const me = await requireProfile();
   const { id } = await params;
-  const me = await requireRole("student").catch(() => requireRole("mentor")).catch(() => requireRole("admin"));
-  if (!UUID.test(id)) notFound();
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    notFound();
+  }
 
   const supabase = await createClient();
-  
-  // RLS ensures we can only see this profile if we are connected or if it's public (mentors)
-  const { data: pr } = await supabase.from("profiles").select("id, role, full_name, avatar_path").eq("id", id).maybeSingle();
-  if (!pr) notFound();
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("id, role, full_name, avatar_path")
+    .eq("id", id)
+    .maybeSingle();
 
-  let details: any = null;
-  if (pr.role === "student") {
-    const { data } = await supabase.from("student_profiles").select("*").eq("id", id).maybeSingle();
-    details = data;
-  } else if (pr.role === "mentor") {
-    const { data } = await supabase.from("mentor_profiles").select("*, categories(name)").eq("id", id).maybeSingle();
-    details = data;
+  if (error) throw new Error("Profile could not be loaded.");
+  if (!profile) notFound();
+
+  if (me.role === "student" && profile.role === "mentor") {
+    redirect(`/student/mentors/${id}`);
   }
+
+  const studentResult = profile.role === "student"
+    ? await supabase.from("student_profiles")
+        .select("institution, field_of_study, custom_field, year_of_study, interests, bio")
+        .eq("id", id)
+        .maybeSingle()
+    : null;
+
+  const mentorResult = profile.role === "mentor"
+    ? await supabase.from("mentor_profiles")
+        .select("headline, job_title, organisation, years_experience, category_id, custom_category, linkedin_url, bio")
+        .eq("id", id)
+        .maybeSingle()
+    : null;
+
+  if (studentResult?.error || mentorResult?.error) {
+    throw new Error("Profile details could not be loaded.");
+  }
+
+  const student = studentResult?.data;
+  const mentor = mentorResult?.data;
+  let category = mentor?.custom_category ?? "";
+
+  if (mentor?.category_id) {
+    const result = await supabase.from("categories")
+      .select("name")
+      .eq("id", mentor.category_id)
+      .maybeSingle();
+
+    if (result.error) throw new Error("Category could not be loaded.");
+    category = result.data?.name ?? category;
+  }
+
+  const linkedIn = safeHttpsLink(mentor?.linkedin_url);
 
   return (
     <>
       <div className="mb-4">
-        <Link href={me.role === "student" ? "/student/dashboard" : "/mentor/dashboard"} className="text-sm text-brand underline">
-          ← Back to dashboard
+        <Link
+          href={HOME_BY_ROLE[me.role]}
+          className="text-sm text-brand underline"
+        >
+          Back to dashboard
         </Link>
       </div>
 
-      <div className="card max-w-2xl mx-auto">
+      <div className="card mx-auto max-w-2xl">
         <div className="flex items-center gap-4 border-b border-line pb-4">
-          <Avatar name={pr.full_name} path={pr.avatar_path} size={72} />
+          <Avatar
+            name={profile.full_name}
+            path={profile.avatar_path}
+            size={72}
+          />
           <div>
-            <h1 className="text-2xl font-extrabold">{pr.full_name}</h1>
-            <p className="text-sm font-semibold text-brand capitalize">{pr.role}</p>
+            <h1 className="text-2xl font-extrabold">{profile.full_name}</h1>
+            <p className="text-sm font-semibold capitalize text-brand">
+              {profile.role}
+            </p>
           </div>
         </div>
 
-        <div className="mt-4">
-          {pr.role === "student" && details && (
-            <dl className="grid gap-3 text-sm sm:grid-cols-2">
-              <div><dt className="text-muted">Institution</dt><dd>{details.institution || "—"}</dd></div>
-              <div><dt className="text-muted">Field of Study</dt><dd>{details.field_of_study || "—"}</dd></div>
-              <div><dt className="text-muted">Year</dt><dd>{details.year_of_study || "—"}</dd></div>
-              <div><dt className="text-muted">Interests</dt><dd>{details.interests || "—"}</dd></div>
-              <div className="sm:col-span-2"><dt className="text-muted">Bio</dt><dd className="whitespace-pre-wrap">{details.bio || "No bio provided."}</dd></div>
-            </dl>
-          )}
+        {student && (
+          <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-muted">Institution</dt>
+              <dd>{student.institution || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-muted">Field of study</dt>
+              <dd>{student.custom_field || student.field_of_study || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-muted">Year</dt>
+              <dd>{student.year_of_study || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-muted">Interests</dt>
+              <dd>{student.interests || "—"}</dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-muted">Bio</dt>
+              <dd className="whitespace-pre-wrap">
+                {student.bio || "No bio provided."}
+              </dd>
+            </div>
+          </dl>
+        )}
 
-          {pr.role === "mentor" && details && (
-            <dl className="grid gap-3 text-sm sm:grid-cols-2">
-              <div><dt className="text-muted">Headline</dt><dd>{details.headline || "—"}</dd></div>
-              <div><dt className="text-muted">Role</dt><dd>{[details.job_title, details.organisation].filter(Boolean).join(" at ") || "—"}</dd></div>
-              <div><dt className="text-muted">Experience</dt><dd>{details.years_experience} years</dd></div>
-              <div><dt className="text-muted">Field</dt><dd>{details.categories?.name || details.custom_category || "—"}</dd></div>
-              {details.linkedin_url && (
-                <div className="sm:col-span-2">
-                  <dt className="text-muted">LinkedIn</dt>
-                  <dd><a href={details.linkedin_url} target="_blank" rel="noopener noreferrer" className="text-brand underline">{details.linkedin_url}</a></dd>
-                </div>
-              )}
-              <div className="sm:col-span-2"><dt className="text-muted">Bio</dt><dd className="whitespace-pre-wrap">{details.bio || "No bio provided."}</dd></div>
-            </dl>
-          )}
-        </div>
+        {mentor && (
+          <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-muted">Headline</dt>
+              <dd>{mentor.headline || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-muted">Role</dt>
+              <dd>
+                {[mentor.job_title, mentor.organisation]
+                  .filter(Boolean).join(" at ") || "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">Experience</dt>
+              <dd>{mentor.years_experience} years</dd>
+            </div>
+            <div>
+              <dt className="text-muted">Field</dt>
+              <dd>{category || "—"}</dd>
+            </div>
+            {linkedIn && (
+              <div className="sm:col-span-2">
+                <dt className="text-muted">LinkedIn</dt>
+                <dd>
+                  <a
+                    href={linkedIn}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-brand underline"
+                  >
+                    View LinkedIn profile
+                  </a>
+                </dd>
+              </div>
+            )}
+            <div className="sm:col-span-2">
+              <dt className="text-muted">Bio</dt>
+              <dd className="whitespace-pre-wrap">
+                {mentor.bio || "No bio provided."}
+              </dd>
+            </div>
+          </dl>
+        )}
 
-        {pr.id !== me.id && (
+        {!student && !mentor && (
+          <p className="mt-4 text-sm text-muted">
+            No additional profile details are available.
+          </p>
+        )}
+
+        {profile.id !== me.id && (
           <div className="mt-6 border-t border-line pt-4">
-            <ReportUser userId={pr.id} name={pr.full_name} />
+            <ReportUser userId={profile.id} name={profile.full_name} />
           </div>
         )}
       </div>
