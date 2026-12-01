@@ -1,10 +1,12 @@
+
 "use client";
 
+import { useFormStatus } from "react-dom";
 import type { ActionState } from "@/lib/types";
 
 export function SubmitButton({
   children,
-  pending: label = "Please wait…",
+  pending: label = "Please wait.",
   className = "",
   isPending,
 }: {
@@ -13,14 +15,16 @@ export function SubmitButton({
   className?: string;
   isPending?: boolean;
 }) {
+  const { pending: formPending } = useFormStatus();
+  const busy = Boolean(isPending || formPending);
   return (
     <button
       type="submit"
-      disabled={isPending}
+      disabled={busy}
       className={`inline-flex items-center justify-center gap-2 rounded-full bg-emerald-700 px-5 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
-      aria-busy={isPending}
+      aria-busy={busy}
     >
-      {isPending ? label : children}
+      {busy ? label : children}
     </button>
   );
 }

@@ -2,194 +2,214 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { chatMessageSchema } from "@/lib/validation";
+import { mergeMessages, messageCursor, type Msg } from "@/lib/chat";
 import { ReportUser } from "@/components/session-ui";
 import { Avatar } from "@/components/Shell";
 
-export interface Msg { id: string; sender_id: string; body: string; created_at: string }
+export type { Msg } from "@/lib/chat";
 
-export function ChatClient({
-  connectionId,
-  meId,
-  otherName,
-  otherId,
-  otherAvatar,
-  readOnly,
-  hasMore: initialHasMore,
-  initial,
-}: {
-  connectionId: string;
-  meId: string;
-  otherName: string;
-  otherId: string;
-  otherAvatar: string | null;
-  readOnly: boolean;
-  hasMore: boolean;
-  initial: Msg[];
+export function ChatClient({ connectionId, meId, otherName, otherId, otherAvatar,
+  readOnly, hasMore: initialHasMore, initial }: {
+  connectionId: string; meId: string; otherName: string; otherId: string;
+  otherAvatar: string | null; readOnly: boolean; hasMore: boolean; initial: Msg[];
 }) {
   const supabase = useMemo(() => createClient(), []);
-  const router = useRouter();
-  const [msgs, setMsgs] = useState<Msg[]>(initial);
+  const [msgs, setMsgs] = useState(initial);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [live, setLive] = useState(false);
+  const [allowed, setAllowed] = useState(!readOnly);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const sendLock = useRef(false);
+  const olderLock = useRef(false);
+  const cursor = useRef<Msg | null>(initial.at(-1) ?? null);
   const keepBottom = useRef(true);
   const bottom = useRef<HTMLDivElement>(null);
-
-  const merge = useCallback((incoming: Msg[]) => {
-    setMsgs((prev) => {
-      const map = new Map(prev.map((m) => [m.id, m]));
-      incoming.forEach((m) => map.set(m.id, m));
-      return Array.from(map.values()).sort((a, b) => a.created_at.localeCompare(b.created_at));
-    });
+  const locked = readOnly || !allowed;
+  const merge = useCallback((rows: Msg[]) => {
+    if (rows.length) setMsgs((previous) => mergeMessages(previous, rows));
   }, []);
 
-  const markRead = useCallback(async () => {
-    const { error } = await supabase.rpc("mark_conversation_read", { p_connection_id: connectionId });
-    if (!error) router.refresh();
-  }, [supabase, connectionId, router]);
-
-  const refetch = useCallback(async () => {
-    const { data } = await supabase
-      .from("messages")
-      .select("id, sender_id, body, created_at")
-      .eq("connection_id", connectionId)
-      .order("created_at", { ascending: false })
-      .limit(50);
-    if (data) merge(data as Msg[]);
-  }, [supabase, connectionId, merge]);
-
   useEffect(() => {
-    void markRead();
-    const channel = supabase
-      .channel(`conversation:${connectionId}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "messages", filter: `connection_id=eq.${connectionId}` },
-        (payload) => {
-          const m = payload.new as Msg;
-          merge([m]);
-          if (m.sender_id !== meId) void markRead();
+    let stopped = false;
+    let syncing = false;
+    let again = false;
+    let needsRead = true;
+
+    async function sync() {
+      if (stopped || document.visibilityState !== "visible") return;
+      if (syncing) { again = true; return; }
+      syncing = true;
+      try {
+        const permission = await supabase.rpc("chat_enabled", { p_connection: connectionId });
+        if (stopped) return;
+        setAllowed(!permission.error && permission.data === true);
+        if (permission.error) throw permission.error;
+        // Realtime events never advance this cursor: reconnect must fill every gap.
+        for (;;) {
+          let query = supabase.from("messages").select("id, sender_id, body, created_at")
+            .eq("connection_id", connectionId)
+            .order("created_at", { ascending: true }).order("id", { ascending: true }).limit(100);
+          if (cursor.current) query = query.or(messageCursor(cursor.current, "gt"));
+          const result = await query;
+          if (stopped) return;
+          if (result.error) throw result.error;
+          const rows = (result.data ?? []) as Msg[];
+          merge(rows);
+          if (rows.some((row) => row.sender_id !== meId)) needsRead = true;
+          if (rows.length) cursor.current = rows[rows.length - 1];
+          if (rows.length < 100) break;
         }
-      )
+        if (needsRead && document.visibilityState === "visible") {
+          needsRead = false;
+          const result = await supabase.rpc("mark_conversation_read", { p_connection_id: connectionId });
+          if (stopped) return;
+          if (result.error) { needsRead = true; throw result.error; }
+          window.dispatchEvent(new Event("edupulse:messages-read"));
+        }
+        setSyncError(null);
+      } catch {
+        if (!stopped) setSyncError("Chat could not sync. Check your connection and retry.");
+      } finally {
+        syncing = false;
+        if (again && !stopped) { again = false; void sync(); }
+      }
+    }
+
+    const refresh = () => { void sync(); };
+    const channel = supabase.channel(`conversation:${connectionId}`)
+      .on("postgres_changes", {
+        event: "INSERT", schema: "public", table: "messages", filter: `connection_id=eq.${connectionId}`,
+      }, (payload) => {
+        if (stopped) return;
+        const row = payload.new as Msg;
+        merge([row]);
+        if (row.sender_id !== meId) needsRead = true;
+        void sync();
+      })
+      .on("postgres_changes", {
+        event: "UPDATE", schema: "public", table: "connections", filter: `id=eq.${connectionId}`,
+      }, refresh)
       .subscribe((status) => {
+        if (stopped) return;
         setLive(status === "SUBSCRIBED");
-        if (status === "SUBSCRIBED") void refetch();
+        if (status === "SUBSCRIBED") void sync();
       });
+    void sync();
+    const poll = setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    window.addEventListener("edupulse:chat-sync", refresh);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
+      stopped = true;
+      clearInterval(poll);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("edupulse:chat-sync", refresh);
+      document.removeEventListener("visibilitychange", refresh);
       void supabase.removeChannel(channel);
     };
-  }, [supabase, connectionId, meId, merge, markRead, refetch]);
-
-  async function loadOlder() {
-    const oldest = msgs[0]?.created_at;
-    if (!oldest) return;
-    setLoadingOlder(true);
-    const { data, error: e } = await supabase
-      .from("messages")
-      .select("id, sender_id, body, created_at")
-      .eq("connection_id", connectionId)
-      .lt("created_at", oldest)
-      .order("created_at", { ascending: false })
-      .limit(50);
-    setLoadingOlder(false);
-    if (e) {
-      setError("Older messages could not be loaded. Please try again.");
-      return;
-    }
-    keepBottom.current = false;
-    merge((data ?? []) as Msg[]);
-    setHasMore((data ?? []).length === 50);
-  }
+  }, [supabase, connectionId, meId, merge]);
 
   useEffect(() => {
     if (keepBottom.current) bottom.current?.scrollIntoView({ block: "end" });
-    keepBottom.current = true;
   }, [msgs]);
 
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
-    const parsed = chatMessageSchema.safeParse(text);
-    if (!parsed.success) {
-      setError(parsed.error.issues[0].message);
-      return;
+  async function loadOlder() {
+    if (olderLock.current || !msgs.length) return;
+    olderLock.current = true;
+    setLoadingOlder(true);
+    setError(null);
+    try {
+      const result = await supabase.from("messages").select("id, sender_id, body, created_at")
+        .eq("connection_id", connectionId).or(messageCursor(msgs[0], "lt"))
+        .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(51);
+      if (result.error) throw result.error;
+      const rows = (result.data ?? []) as Msg[];
+      keepBottom.current = false;
+      merge(rows.slice(0, 50));
+      setHasMore(rows.length > 50);
+    } catch {
+      setError("Older messages could not be loaded. Please try again.");
+    } finally {
+      olderLock.current = false;
+      setLoadingOlder(false);
     }
+  }
+
+  async function send(event: React.FormEvent) {
+    event.preventDefault();
+    if (sendLock.current || locked) return;
+    const parsed = chatMessageSchema.safeParse(text);
+    if (!parsed.success) { setError(parsed.error.issues[0].message); return; }
+    sendLock.current = true;
     setSending(true);
     setError(null);
-    const { data, error: dbErr } = await supabase
-      .from("messages")
-      .insert({ connection_id: connectionId, sender_id: meId, body: parsed.data })
-      .select("id, sender_id, body, created_at")
-      .single();
-    setSending(false);
-    if (dbErr || !data) {
-      setError("Message not sent. Your text is kept, please try again.");
-      return;
+    try {
+      const result = await supabase.from("messages")
+        .insert({ connection_id: connectionId, sender_id: meId, body: parsed.data })
+        .select("id, sender_id, body, created_at").single();
+      if (result.error || !result.data) throw result.error ?? new Error("No message returned");
+      keepBottom.current = true;
+      merge([result.data as Msg]);
+      setText("");
+    } catch {
+      setError("Sending could not be confirmed. Your text is kept. Check the history before retrying.");
+      window.dispatchEvent(new Event("edupulse:chat-sync"));
+    } finally {
+      sendLock.current = false;
+      setSending(false);
     }
-    merge([data as Msg]);
-    setText("");
   }
 
   return (
-    <div className="card flex h-[28rem] flex-col p-0 md:h-[32rem]">
+    <div className="card flex h-[28rem] min-w-0 flex-col p-0 md:h-[32rem]">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <Link href={`/profile/${otherId}`} className="flex items-center gap-3 hover:underline">
+        <Link href={`/profile/${otherId}`} className="flex min-w-0 items-center gap-3 hover:underline">
           <Avatar name={otherName} path={otherAvatar} size={32} />
-          <h2 className="font-semibold">{otherName}</h2>
+          <h2 className="truncate font-semibold">{otherName}</h2>
         </Link>
-        <span className={`text-xs ${readOnly ? "text-muted" : live ? "text-brand" : "text-muted"}`}>{readOnly ? "Read-only" : live ? "● Live" : "○ Connecting…"}</span>
+        <span className={`text-xs ${live && !locked ? "text-brand" : "text-muted"}`}>
+          {locked ? "Read-only" : live ? "Live" : "Reconnecting..."}
+        </span>
       </div>
       <div className="border-b border-line px-4 py-1"><ReportUser userId={otherId} name={otherName} /></div>
-      <div className="flex-1 space-y-2 overflow-y-auto px-4 py-3" aria-live="polite">
-        {hasMore && (
-          <div className="text-center">
-            <button type="button" className="btn btn-outline btn-sm" onClick={loadOlder} disabled={loadingOlder}>
-              {loadingOlder ? "Loading…" : "Load older messages"}
-            </button>
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-3" aria-live="polite"
+        onScroll={(event) => {
+          const box = event.currentTarget;
+          keepBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+        }}>
+        {hasMore && <div className="text-center">
+          <button type="button" className="btn btn-outline btn-sm" onClick={loadOlder} disabled={loadingOlder}>
+            {loadingOlder ? "Loading..." : "Load older messages"}
+          </button>
+        </div>}
+        {!msgs.length && <p className="text-center text-sm text-muted">{locked ? "No messages." : "No messages yet. Say hello!"}</p>}
+        {msgs.map((row) => <div key={row.id} className={`flex ${row.sender_id === meId ? "justify-end" : "justify-start"}`}>
+          <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${row.sender_id === meId ? "bg-brand text-brand-fg" : "bg-soft"}`}>
+            <p className="whitespace-pre-wrap break-words">{row.body}</p>
           </div>
-        )}
-        {msgs.length === 0 && <p className="text-center text-sm text-muted">{readOnly ? "No messages." : "No messages yet. Say hello!"}</p>}
-        {msgs.map((m) => {
-          const mine = m.sender_id === meId;
-          return (
-            <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${mine ? "bg-brand text-brand-fg" : "bg-soft"}`}>
-                <p className="whitespace-pre-wrap break-words">{m.body}</p>
-              </div>
-            </div>
-          );
-        })}
+        </div>)}
         <div ref={bottom} />
       </div>
-      {readOnly ? (
-        <p className="border-t border-line p-3 text-center text-sm text-muted">This connection was removed. You can read the history but cannot send new messages.</p>
-      ) : (
-      <form onSubmit={send} className="border-t border-line p-3">
+      {syncError && <p className="field-error px-3" role="alert">{syncError} <button type="button" className="underline"
+        onClick={() => window.dispatchEvent(new Event("edupulse:chat-sync"))}>Retry</button></p>}
+      {error && <p className="field-error px-3" role="alert">{error}</p>}
+      {locked ? <p className="border-t border-line p-3 text-center text-sm text-muted">
+        Sending is unavailable for this connection. Existing messages remain readable.
+      </p> : <form onSubmit={send} className="border-t border-line p-3">
         <div className="flex gap-2">
-          <input
-            className="input"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            maxLength={1000}
-            placeholder="Type a message…"
-            aria-label="Message"
-          />
-          <button className="btn" disabled={sending} type="submit" aria-busy={sending}>
-            {sending ? "Sending…" : "Send"}
-          </button>
+          <input className="input min-w-0" value={text} onChange={(event) => setText(event.target.value)}
+            disabled={sending} maxLength={1000} placeholder="Type a message..." aria-label="Message" />
+          <button className="btn" disabled={sending} type="submit" aria-busy={sending}>{sending ? "Sending..." : "Send"}</button>
         </div>
-        {error && (
-          <p className="field-error" role="alert">
-            {error}
-          </p>
-        )}
-      </form>
-      )}
+      </form>}
     </div>
   );
 }

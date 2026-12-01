@@ -40,7 +40,7 @@ export default async function MentorRequests() {
                   <Link href={`/profile/${st?.id}`} className="font-semibold hover:underline">{st?.full_name}</Link>
                   <p className="text-sm text-muted">{[sp?.institution, sp?.field_of_study, sp?.year_of_study].filter(Boolean).join(" · ") || "Profile not completed yet"}</p>
                   {sp?.interests && <p className="text-sm text-muted">Interests: {sp.interests}</p>}
-                  <p className="mt-2 rounded-xl bg-soft p-3 text-sm">"{r.intro_message || "No intro message"}"</p>
+                  <p className="mt-2 rounded-xl bg-soft p-3 text-sm">&quot;{r.intro_message || "No intro message"}&quot;</p>
                   <p className="mt-1 text-xs text-muted">Received {formatDate(r.created_at)}</p>
                 </div>
                 <div className="flex gap-2">
