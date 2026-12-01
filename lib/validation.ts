@@ -4,14 +4,14 @@ import { z } from "zod";
 /** Validation rules from the SRS. Used on client AND server (FR-16.1). */
 
 export const registerSchema = z.object({
-  fullName: z.string().trim().min(2, "Name must be 2–60 characters.").max(60, "Name must be 2–60 characters."),
+  fullName: z.string().trim().min(2, "Name must be 2-60 characters.").max(60, "Name must be 2-60 characters."),
   email: z.string().trim().toLowerCase().email("Enter a valid email address."),
   password: z
     .string()
     .min(8, "Password needs 8+ characters with a letter and a number.")
     .regex(/[A-Za-z]/, "Password needs 8+ characters with a letter and a number.")
     .regex(/\d/, "Password needs 8+ characters with a letter and a number."),
-  role: z.enum(["student", "mentor"], { errorMap: () => ({ message: "Choose Student or Mentor." }) }),
+  role: z.enum(["student", "mentor"], { error: "Choose Student or Mentor." }),
 });
 
 export const loginSchema = z.object({
@@ -20,7 +20,7 @@ export const loginSchema = z.object({
 });
 
 export const studentProfileSchema = z.object({
-  fullName: z.string().trim().min(2, "Name must be 2–60 characters.").max(60, "Name must be 2–60 characters."),
+  fullName: z.string().trim().min(2, "Name must be 2-60 characters.").max(60, "Name must be 2-60 characters."),
   institution: z.string().trim().min(1, "Institution is required.").max(100),
   fieldOfStudy: z.string().trim().min(1, "Field of study is required.").max(100),
   customField: z.preprocess(
@@ -49,17 +49,17 @@ export function parseSkills(raw: string): string[] {
 const linkedInProfile = /^https:\/\/(?:(?:[a-z]{2,3})\.)?linkedin\.com\/in\/[a-z0-9_%.-]+\/?(?:[?#][^\s]*)?$/i;
 
 export const mentorProfileSchema = z.object({
-  fullName: z.string().trim().min(2, "Name must be 2–60 characters.").max(60, "Name must be 2–60 characters."),
+  fullName: z.string().trim().min(2, "Name must be 2-60 characters.").max(60, "Name must be 2-60 characters."),
   headline: z.string().trim().min(1, "Headline is required.").max(120, "Headline: up to 120 characters."),
   jobTitle: z.string().trim().max(100),
   organisation: z.string().trim().max(100),
   education: z.string().trim().max(150),
   yearsExperience: z.coerce
-    .number({ invalid_type_error: "Enter a number from 0 to 60." })
+    .number({ error: "Enter a number from 0 to 60." })
     .int("Enter a whole number.")
-    .min(0, "Years must be 0–60.")
-    .max(60, "Years must be 0–60."),
-  categoryId: z.union([z.literal("custom"), z.string().uuid()], { errorMap: () => ({ message: "Choose a mentoring field." }) }),
+    .min(0, "Years must be 0-60.")
+    .max(60, "Years must be 0-60."),
+  categoryId: z.union([z.literal("custom"), z.string().uuid()], { error: "Choose a mentoring field." }),
   customCategory: z.preprocess(
     (value) => value === null ? undefined : value,
     z.string().trim().max(100).optional()
@@ -80,7 +80,7 @@ export const chatMessageSchema = z
   .transform((s) => s.trim())
   .pipe(z.string().min(1, "Type a message first.").max(1000, "Messages can be up to 1000 characters."));
 
-/** SRS FR-10.1: future slot, end after start, 15–120 minutes. Times are Sri Lanka time (UTC+05:30, no DST). */
+/** SRS FR-10.1: future slot, end after start, 15-120 minutes. Times are Sri Lanka time (UTC+05:30, no DST). */
 export function slotToIso(date: string, time: string): string {
   return `${date}T${time}:00+05:30`;
 }
@@ -124,11 +124,12 @@ export const meetingLinkSchema = z
   .string()
   .trim()
   .max(300, "Link: up to 300 characters.")
-  .refine((value) => value === "" || isMeetingUrl(value), "Enter a valid HTTPS meeting URL.");
+  .refine((value) => value === "" || isMeetingUrl(value), "Enter a valid HTTPS meeting URL.")
+  .transform((value) => value.replace(/^https:\/\//i, "https://"));
 
 export const feedbackSchema = z.object({
   sessionId: z.string().uuid(),
-  rating: z.coerce.number({ invalid_type_error: "Choose a rating from 1 to 5." }).int().min(1, "Choose a rating from 1 to 5.").max(5, "Choose a rating from 1 to 5."),
+  rating: z.coerce.number({ error: "Choose a rating from 1 to 5." }).int().min(1, "Choose a rating from 1 to 5.").max(5, "Choose a rating from 1 to 5."),
   comment: z.string().trim().max(500, "The comment must be 500 characters or fewer."),
 });
 
@@ -138,7 +139,7 @@ export const reportSchema = z.object({
 });
 
 export const categorySchema = z.object({
-  name: z.string().trim().min(2, "Category names must be 2–60 characters.").max(60, "Category names must be 2–60 characters."),
+  name: z.string().trim().min(2, "Category names must be 2-60 characters.").max(60, "Category names must be 2-60 characters."),
 });
 
 export const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email address.");
