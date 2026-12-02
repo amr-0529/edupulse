@@ -1,144 +1,141 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { formatSlt } from "@/lib/format";
-import type { PostgrestError } from "@supabase/supabase-js";
 import { z } from "zod";
+import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyError } from "@/lib/errors";
-import { slotToIso, validateSlot } from "@/lib/validation";
+import { weeklySlots } from "@/lib/availability";
 import type { ActionState } from "@/lib/types";
 
-async function slotError(
-  client: Awaited<ReturnType<typeof createClient>>,
-  error: PostgrestError,
-  values: { date: string; start: string; end: string },
-  skipId?: string
-): Promise<string> {
-  if (error.code !== "23P01") return friendlyError(error);
+function refresh() {
+  revalidatePath("/mentor", "layout");
+  revalidatePath("/student/mentors/[id]", "page");
+}
 
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) return "Please log in first.";
-
-  let query = client
-    .from("availability_slots")
-    .select("starts_at,ends_at")
-    .eq("mentor_id", user.id)
-    .neq("status", "removed")
-    .lt("starts_at", slotToIso(values.date, values.end))
-    .gt("ends_at", slotToIso(values.date, values.start));
-
-  if (skipId) query = query.neq("id", skipId);
-
-  const { data } = await query.order("starts_at").limit(1).maybeSingle();
-
-  return data
-    ? `This overlaps your slot from ${formatSlt(data.starts_at)} to ${formatSlt(data.ends_at)}.`
-    : friendlyError(error);
+function readValues(fd: FormData) {
+  return {
+    date: String(fd.get("date") ?? ""),
+    start: String(fd.get("start") ?? ""),
+    end: String(fd.get("end") ?? ""),
+    weeks: String(fd.get("weeks") ?? "1"),
+  };
 }
 
 export async function addSlotAction(
-  _p: ActionState,
+  _: ActionState,
   fd: FormData
 ): Promise<ActionState> {
-  const date = String(fd.get("date") ?? "");
-  const start = String(fd.get("start") ?? "");
-  const end = String(fd.get("end") ?? "");
-  const values = { date, start, end };
-
-  const problem = validateSlot(date, start, end);
-  if (problem) return { ok: false, error: problem, values };
-
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) return { ok: false, error: "Please log in first.", values };
-
-  const { error } = await supabase.from("availability_slots").insert({
-    mentor_id: user.id,
-    starts_at: slotToIso(date, start),
-    ends_at: slotToIso(date, end),
-  });
-
+  const mentor = await requireRole("mentor");
+  const values = readValues(fd);
+  let slots;
+  try {
+    slots = weeklySlots(
+      values.date,
+      values.start,
+      values.end,
+      Number(values.weeks)
+    );
+  } catch (error) {
+    return { ok: false, error: (error as Error).message, values };
+  }
+  const db = await createClient();
+  // One INSERT: an overlap in any week rejects the entire batch.
+  const { error } = await db.from("availability_slots").insert(
+    slots.map(slot => ({ ...slot, mentor_id: mentor.id }))
+  );
   if (error) {
     return {
       ok: false,
-      error: await slotError(supabase, error, values),
       values,
+      error:
+        error.code === "23P01"
+          ? "One or more dates overlap an existing slot. No slots were added. Change the date, time or number of weeks."
+          : friendlyError(error),
     };
   }
-
-  revalidatePath("/mentor/availability");
-  return { ok: true, message: "Slot published." };
-}
-
-export async function removeSlotAction(slotId: string): Promise<ActionState> {
-  if (!z.string().uuid().safeParse(slotId).success) {
-    return { ok: false, error: "Slot not found." };
-  }
-
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("availability_slots")
-    .delete()
-    .eq("id", slotId)
-    .eq("status", "open")
-    .select("id");
-
-  if (error) return { ok: false, error: friendlyError(error) };
-
-  if (!data?.length) {
-    return { ok: false, error: "A booked slot cannot be removed." };
-  }
-
-  revalidatePath("/mentor/availability");
-  return { ok: true, message: "Slot removed." };
+  refresh();
+  return {
+    ok: true,
+    message:
+      slots.length === 1
+        ? "Slot published."
+        : `${slots.length} weekly slots published. Each date can be booked separately.`,
+  };
 }
 
 export async function editSlotAction(
-  slotId: string,
-  _p: ActionState,
+  id: string,
+  _: ActionState,
   fd: FormData
 ): Promise<ActionState> {
-  if (!z.string().uuid().safeParse(slotId).success) {
-    return { ok: false, error: "Slot not found." };
+  const mentor = await requireRole("mentor");
+  const values = readValues(fd);
+  if (!z.string().uuid().safeParse(id).success) {
+    return { ok: false, error: "Slot not found.", values };
   }
-
-  const date = String(fd.get("date") ?? "");
-  const start = String(fd.get("start") ?? "");
-  const end = String(fd.get("end") ?? "");
-  const values = { date, start, end };
-
-  const problem = validateSlot(date, start, end);
-  if (problem) return { ok: false, error: problem, values };
-
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  let slot;
+  try {
+    [slot] = weeklySlots(values.date, values.start, values.end, 1);
+  } catch (error) {
+    return { ok: false, error: (error as Error).message, values };
+  }
+  const db = await createClient();
+  const { data, error } = await db
     .from("availability_slots")
-    .update({
-      starts_at: slotToIso(date, start),
-      ends_at: slotToIso(date, end),
-    })
-    .eq("id", slotId)
+    .update(slot)
+    .eq("id", id)
+    .eq("mentor_id", mentor.id)
     .eq("status", "open")
+    .gt("starts_at", new Date().toISOString())
     .select("id");
-
   if (error) {
     return {
       ok: false,
-      error: await slotError(supabase, error, values, slotId),
       values,
+      error:
+        error.code === "23P01"
+          ? "This time overlaps an existing slot."
+          : friendlyError(error),
     };
   }
-
   if (!data?.length) {
     return {
       ok: false,
-      error: "A booked slot cannot be edited. Cancel the session first.",
       values,
+      error:
+        "This slot is no longer editable. Refresh availability; it may have been booked or already started.",
     };
   }
+  refresh();
+  return {
+    ok: true,
+    message: "Slot updated. Other weekly occurrences are unchanged.",
+  };
+}
 
-  revalidatePath("/mentor/availability");
-  return { ok: true, message: "Slot updated." };
+export async function removeSlotAction(id: string): Promise<ActionState> {
+  const mentor = await requireRole("mentor");
+  if (!z.string().uuid().safeParse(id).success) {
+    return { ok: false, error: "Slot not found." };
+  }
+  const db = await createClient();
+  const { data, error } = await db
+    .from("availability_slots")
+    .delete()
+    .eq("id", id)
+    .eq("mentor_id", mentor.id)
+    .eq("status", "open")
+    .gt("starts_at", new Date().toISOString())
+    .select("id");
+  if (error) return { ok: false, error: friendlyError(error) };
+  if (!data?.length) {
+    return {
+      ok: false,
+      error:
+        "Only your future, open slots can be removed. Refresh availability.",
+    };
+  }
+  refresh();
+  return { ok: true, message: "Slot removed." };
 }

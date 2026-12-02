@@ -4,98 +4,113 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { requestSessionAction } from "@/app/actions/sessions";
 import { FieldError, FormMessage, SubmitButton } from "@/components/ui";
+import { useAvailability } from "@/components/useAvailability";
+import { slotLabel, type AvailabilitySlot } from "@/lib/availability";
 import { initialState, type ActionState } from "@/lib/types";
 import { fieldErrorsFrom, sessionRequestSchema } from "@/lib/validation";
-import { durationMins, formatSlt } from "@/lib/format";
 
 export function BookingPanel({
-  slots,
+  mentorId,
+  slots: initialSlots,
 }: {
-  slots: { id: string; starts_at: string; ends_at: string }[];
+  mentorId: string;
+  slots: AvailabilitySlot[];
 }) {
+  const { slots, error, busy, reload } = useAvailability(
+    mentorId,
+    initialSlots
+  );
   const [selected, setSelected] = useState("");
   const [topic, setTopic] = useState("");
+  const [local, setLocal] = useState<ActionState | null>(null);
   const [server, action, pending] = useActionState(
-    requestSessionAction,
+    async (previous: ActionState, fd: FormData) => {
+      let result: ActionState;
+      try {
+        result = await requestSessionAction(previous, fd);
+      } catch {
+        result = {
+          ok: false,
+          error:
+            "Could not confirm your request. Check My sessions before retrying.",
+        };
+      }
+      if (result.ok) {
+        setSelected("");
+        setTopic("");
+      }
+      await reload();
+      return result;
+    },
     initialState
   );
-  const [local, setLocal] = useState<ActionState | null>(null);
   const state = local ?? server;
-  const available = slots.some(s => s.id === selected);
-
-  if (server.ok) {
-    return (
-      <div className="mt-3 rounded-xl bg-soft p-4">
-        <p className="font-semibold text-brand" role="status">
-          {server.message}
-        </p>
-        <Link
-          href="/student/sessions"
-          className="mt-2 inline-block text-brand underline"
-        >
-          View request status in My sessions
-        </Link>
-      </div>
-    );
-  }
+  const available = slots.some(slot => slot.id === selected);
 
   return (
     <div className="mt-3">
       <p className="text-sm text-muted">
         Select an available time. All times are Sri Lanka time.
       </p>
-      <div className="mt-2 grid gap-2 sm:grid-cols-2">
-        {slots.map(s => (
+      <button
+        type="button"
+        className="btn btn-outline btn-sm mt-2"
+        disabled={busy || pending}
+        onClick={() => void reload()}
+      >
+        {busy ? "Refreshing..." : "Refresh availability"}
+      </button>
+      {error && (
+        <p role="alert" className="mt-2 text-danger">
+          {error}
+        </p>
+      )}
+      <div className="mt-3 grid gap-2">
+        {slots.map(slot => (
           <button
-            key={s.id}
+            key={slot.id}
             type="button"
             disabled={pending}
-            aria-pressed={selected === s.id}
+            aria-pressed={selected === slot.id}
             onClick={() => {
-              setSelected(s.id);
+              setSelected(slot.id);
               setLocal({ ok: false });
             }}
-            className={`rounded-xl border p-3 text-sm ${
-              selected === s.id
+            className={`rounded-xl border p-3 text-left text-sm ${
+              selected === slot.id
                 ? "border-brand bg-soft ring-1 ring-brand"
                 : "border-line bg-card"
             }`}
           >
-            <span className="block font-semibold text-brand">
-              {formatSlt(s.starts_at)}
-            </span>
-            <span className="text-xs text-muted">
-              {durationMins(s.starts_at, s.ends_at)} minutes
-            </span>
+            {slotLabel(slot)}
           </button>
         ))}
       </div>
-
       {!slots.length && (
-        <p className="mt-2 text-sm text-muted">No open slots right now.</p>
+        <p className="mt-2 text-sm text-muted">
+          No open slots right now.
+        </p>
       )}
-
       <FormMessage state={state} />
-
       {selected && (
         <form
           action={action}
           noValidate
           className="mt-3"
-          onSubmit={e => {
+          onSubmit={event => {
             const parsed = sessionRequestSchema.safeParse({
               slotId: selected,
               topic,
             });
-
             if (!available) {
-              e.preventDefault();
+              event.preventDefault();
               setLocal({
                 ok: false,
-                error: "This slot is no longer available. Choose another slot.",
+                error:
+                  "This slot is no longer available. Choose another slot.",
               });
             } else if (!parsed.success) {
-              e.preventDefault();
+              event.preventDefault();
               setLocal({
                 ok: false,
                 fieldErrors: fieldErrorsFrom(parsed.error),
@@ -106,7 +121,6 @@ export function BookingPanel({
           }}
         >
           <input type="hidden" name="slotId" value={selected} />
-
           <label className="label" htmlFor="topic">
             What would you like to discuss?
           </label>
@@ -129,13 +143,12 @@ export function BookingPanel({
           />
           <FieldError state={state} name="topic" />
           <FieldError state={state} name="slotId" />
-
           {!available && (
             <p className="field-error" role="alert">
-              This slot is no longer available. Choose another slot.
+              This time is no longer available. Your note is preserved;
+              choose another slot.
             </p>
           )}
-
           <div className="mt-3 flex flex-wrap gap-2">
             <SubmitButton pending="Requesting..." isPending={pending}>
               Request session
@@ -154,7 +167,6 @@ export function BookingPanel({
           </div>
         </form>
       )}
-
       <Link
         href="/student/sessions"
         className="mt-3 inline-block text-sm text-brand underline"

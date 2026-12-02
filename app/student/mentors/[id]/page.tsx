@@ -9,7 +9,8 @@ import { Avatar } from "@/components/Shell";
 import { formatDate, safeHttpsLink } from "@/lib/format";
 import type { MentorCard } from "@/lib/types";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function MentorProfilePage({
   params,
@@ -19,13 +20,13 @@ export default async function MentorProfilePage({
   const me = await requireRole("student");
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-
   const supabase = await createClient();
-  const listed = await supabase.from("mentor_directory")
-    .select("*").eq("id", id).maybeSingle();
-
+  const listed = await supabase
+    .from("mentor_directory")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
   if (listed.error) throw new Error("Mentor could not be loaded.");
-
   let data = listed.data;
   if (!data) {
     const connected = await supabase.rpc("connected_mentor_card", {
@@ -36,12 +37,9 @@ export default async function MentorProfilePage({
     }
     data = connected.data?.[0] ?? null;
   }
-
   if (!data) notFound();
-
   const m = data as MentorCard;
   const linkedIn = safeHttpsLink(m.linkedin_url);
-
   const { data: last, error: connectionError } = await supabase
     .from("connections")
     .select("id, status, responded_at")
@@ -50,11 +48,9 @@ export default async function MentorProfilePage({
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-
   if (connectionError) {
     throw new Error("Connection status could not be loaded.");
   }
-
   let state: ConnState = { kind: "none" };
   if (last?.status === "pending") {
     state = { kind: "pending", id: last.id };
@@ -68,27 +64,25 @@ export default async function MentorProfilePage({
       ).toISOString(),
     };
   }
-
-  const slotResult = state.kind === "accepted"
-    ? await supabase.from("availability_slots")
-        .select("id, starts_at, ends_at")
-        .eq("mentor_id", m.id)
-        .eq("status", "open")
-        .gt("starts_at", new Date().toISOString())
-        .order("starts_at")
-    : { data: [], error: null };
-
+  const slotResult =
+    state.kind === "accepted"
+      ? await supabase
+          .from("availability_slots")
+          .select("id, starts_at, ends_at")
+          .eq("mentor_id", m.id)
+          .eq("status", "open")
+          .gt("starts_at", new Date().toISOString())
+          .order("starts_at")
+      : { data: [], error: null };
   if (slotResult.error) {
     throw new Error("Availability could not be loaded.");
   }
   const slots = slotResult.data ?? [];
-
   const { data: reviewData, error: reviewError } = await supabase.rpc(
     "mentor_reviews",
     { p_mentor_id: m.id }
   );
   if (reviewError) throw new Error("Reviews could not be loaded.");
-
   const reviews = (reviewData ?? []) as {
     rating: number;
     comment: string;
@@ -98,10 +92,12 @@ export default async function MentorProfilePage({
 
   return (
     <>
-      <Link href="/student/discover" className="text-sm text-brand underline">
+      <Link
+        href="/student/discover"
+        className="text-sm text-brand underline"
+      >
         Back to mentors
       </Link>
-
       <div className="mt-4 grid gap-6 md:grid-cols-[1fr_20rem]">
         <div className="card">
           <div className="flex items-center gap-4">
@@ -114,12 +110,13 @@ export default async function MentorProfilePage({
               </p>
             </div>
           </div>
-
           <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-muted">Current role</dt>
               <dd>
-                {[m.job_title, m.organisation].filter(Boolean).join(" at ") || "-"}
+                {[m.job_title, m.organisation]
+                  .filter(Boolean)
+                  .join(" at ") || "-"}
               </dd>
             </div>
             <div>
@@ -140,11 +137,12 @@ export default async function MentorProfilePage({
                       ({m.review_count})
                     </span>
                   </span>
-                ) : "No reviews yet"}
+                ) : (
+                  "No reviews yet"
+                )}
               </dd>
             </div>
           </dl>
-
           {linkedIn && (
             <a
               href={linkedIn}
@@ -155,31 +153,28 @@ export default async function MentorProfilePage({
               View LinkedIn profile
             </a>
           )}
-
           <h2 className="mt-5 font-semibold">About</h2>
           <p className="mt-1 whitespace-pre-wrap text-sm">
             {m.bio || "No bio provided."}
           </p>
-
           <h2 className="mt-5 font-semibold">Mentoring field & skills</h2>
           <div className="mt-1">
             <span className="chip">{m.category_name}</span>
             {m.skills.map(s => (
-              <span key={s} className="chip">{s}</span>
+              <span key={s} className="chip">
+                {s}
+              </span>
             ))}
           </div>
         </div>
-
         <div className="space-y-4">
           <div className="card">
             <h2 className="mb-3 font-semibold">Connect</h2>
             <ConnectPanel mentorId={m.id} state={state} />
           </div>
-
           <div className="px-1">
             <ReportUser userId={m.id} name={m.full_name} />
           </div>
-
           <div className="card">
             <h2 className="font-semibold">Student reviews</h2>
             {reviews.length === 0 ? (
@@ -195,7 +190,9 @@ export default async function MentorProfilePage({
                       </span>
                     </div>
                     {r.comment && (
-                      <span className="whitespace-pre-wrap">{r.comment}</span>
+                      <span className="whitespace-pre-wrap">
+                        {r.comment}
+                      </span>
                     )}{" "}
                     <span className="text-muted">
                       - {r.student_first_name}, {formatDate(r.created_at)}
@@ -205,7 +202,6 @@ export default async function MentorProfilePage({
               </ul>
             )}
           </div>
-
           <div className="card">
             <h2 className="font-semibold">Availability</h2>
             {state.kind !== "accepted" ? (
@@ -213,7 +209,7 @@ export default async function MentorProfilePage({
                 Connect to view availability.
               </p>
             ) : (
-              <BookingPanel slots={slots} />
+              <BookingPanel key={m.id} mentorId={m.id} slots={slots} />
             )}
           </div>
         </div>
