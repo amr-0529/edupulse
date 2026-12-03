@@ -1,131 +1,115 @@
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { LandingNavigation, GuidanceTopics } from "@/components/LandingInteractions";
+import s from "./landing.module.css";
+
+const steps = [
+  ["01", "Tell your story.", "Create your account, verify your email, and share your background, interests, and goals."],
+  ["02", "Find your connection.", "Explore mentor profiles and send a connection request to someone whose experience fits your goals."],
+  ["03", "Move forward together.", "Once connected, exchange messages and request an available session. Your mentor confirms the time."],
+];
+const mentorPoints = [
+  ["Guide in your area of expertise", "Bring your own perspective to the questions you know well."],
+  ["Make time on your terms", "Publish your availability and review incoming session requests."],
+  ["Start with a conversation", "A specific question and an honest answer can be a useful beginning."],
+];
+const questions = [
+  ["Who is EduPulse for?", "EduPulse connects students looking for guidance with professionals willing to share their experience. Students can explore mentors around their interests and goals."],
+  ["How do I connect with a mentor?", "Create and verify your account, complete your profile, and explore mentor profiles. Send a connection request explaining what you would like guidance with."],
+  ["Can I book a session straight away?", "Your mentor must accept your connection request first. Then you can request one of their available times. A requested session still needs the mentor’s confirmation."],
+  ["How do I become a mentor?", "Register as a mentor and complete your professional profile. Mentor profiles go through administrator review before approval."],
+  ["Does mentorship guarantee a job?", "No. Mentoring provides guidance and perspective. Employment, internships, and academic outcomes are not guaranteed."],
+];
 
 export default function Home() {
   return (
-    <main className="min-h-screen">
-      <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-6">
-        <Brand />
-
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
-
-          <Link href="/login" className="btn btn-outline btn-sm">
-            Log in
-          </Link>
-
-          <Link href="/register" className="btn btn-sm">
-            Join EduPulse
-          </Link>
-        </div>
-      </nav>
-
-      <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 md:grid-cols-2">
-        <div>
-          <p className="font-semibold text-brand">
-            Student–Professional Mentoring Platform
-          </p>
-
-          <h1 className="mt-4 text-5xl font-bold leading-tight">
-            Connecting students with the guidance they need to succeed.
-          </h1>
-
-          <p className="mt-6 text-lg leading-8 text-muted">
-            EduPulse bridges the gap between academic learning and real-world
-            industry experience by connecting students with professionals who
-            can guide their career journey.
-          </p>
-
-          <div className="mt-8 flex flex-wrap gap-4">
-            <Link href="/register?role=student" className="btn">
-              Find a Mentor
-            </Link>
-
-            <Link href="/register?role=mentor" className="btn btn-outline">
-              Become a Mentor
-            </Link>
+    <div className={s.landing}>
+      <a href="#landing-main" className={s.skip}>Skip to content</a>
+      <header className={s.header} id="landing-header">
+        <div className={`${s.wrap} ${s.headerInner}`}>
+          <Brand />
+          <LandingNavigation />
+          <div className={s.headerActions}>
+            <span className={s.themeControl}><ThemeToggle /></span>
+            <Link href="/login" className={s.desktopLink}>Log in</Link>
+            <Link href="/register" className={`${s.button} ${s.desktopLink}`}>Get started</Link>
           </div>
         </div>
-
-        <div className="card p-10">
-          <h3 className="text-xl font-bold">Why EduPulse?</h3>
-
-          <div className="mt-6 space-y-5">
-            <div>
-              <h4 className="font-semibold">🎓 Student Growth</h4>
-              <p className="text-muted">
-                Career guidance, skill advice and industry insights.
-              </p>
+      </header>
+      <main id="landing-main" tabIndex={-1}>
+        <div className={s.wrap}>
+          <section className={s.hero} aria-labelledby="hero-title">
+            <div className={s.heroCopy}>
+              <p className={s.eyebrow}>The space between learning &amp; what’s next</p>
+              <h1 id="hero-title">Big questions. Real guidance. <em>Your next step.</em></h1>
+              <p className={s.intro}>You’re building your future. Connect with a professional who can help you find direction, work through challenges, and move forward with confidence.</p>
+              <div className={s.actions}>
+                <Link href="/register?role=student" className={s.button}>Find your mentor</Link>
+                <Link href="/register?role=mentor" className={`${s.button} ${s.outline}`}>Become a mentor</Link>
+              </div>
+              <p className={s.heroFoot}><span aria-hidden="true">✓</span> Mentor profiles reviewed before approval</p>
             </div>
-
-            <div>
-              <h4 className="font-semibold">🤝 Professional Mentorship</h4>
-              <p className="text-muted">
-                Experienced professionals share knowledge and support.
-              </p>
+            <aside className={s.stage} aria-label="Illustrative mentoring conversation, not a real booking">
+              <div className={s.stageHead}><span>A little clarity, in practice</span><span>Illustrative preview</span></div>
+              <div className={s.preview}>
+                <div className={s.previewHeader}><Brand /><span className={s.pill}>Mentoring space</span></div>
+                <div className={s.previewBody}>
+                  <p className={s.eyebrow}>From a question to a conversation</p>
+                  <h2>Let’s work on what’s next.</h2>
+                  <div className={s.mentorPreview}>
+                    <span className={s.initials} aria-hidden="true">SE</span>
+                    <div><strong>Software engineering mentor</strong><p>Projects · Career direction · Industry insights</p></div>
+                  </div>
+                  <div className={s.session}>
+                    <p className={s.sessionCaption}>An example conversation</p>
+                    <h3>How can I make my project portfolio stronger?</h3>
+                    <p>Bring your work. Ask questions. Find a next step.</p>
+                    <div className={s.sessionBottom}><span>One-to-one guidance</span><a href="#how-it-works" className={s.previewLink}>See how it works</a></div>
+                  </div>
+                  <div className={s.learningNote}><span aria-hidden="true">✓</span><div><strong>A useful next step</strong><p>Explain one project with a clearer story.</p></div></div>
+                </div>
+              </div>
+              <p className={s.stageFoot}>Your goals. Their experience. Room to grow.</p>
+            </aside>
+          </section>
+          <div className={s.guidanceStrip}><p>Support for the questions that move you forward.</p><span>Career direction</span><span>Project feedback</span><span>Industry insights</span></div>
+          <section className={s.section} id="guidance" tabIndex={-1} aria-labelledby="guidance-title">
+            <div className={s.sectionIntro}>
+              <div><p className={s.eyebrow}>Start with what matters to you</p><h2 className={s.title} id="guidance-title">You don’t need every answer. Just a place to start.</h2></div>
+              <p>Choose a topic to see what a mentoring conversation could look like.</p>
             </div>
-
-            <div>
-              <h4 className="font-semibold">🌱 Future-Ready Skills</h4>
-              <p className="text-muted">
-                Prepare for real-world opportunities.
-              </p>
+            <GuidanceTopics />
+          </section>
+          <section className={`${s.section} ${s.journey}`} id="how-it-works" tabIndex={-1} aria-labelledby="journey-title">
+            <div className={s.journeyHeading}><p className={s.eyebrow}>Simple steps. Meaningful connections.</p><h2 className={s.title} id="journey-title">From “where do I start?” to “here’s my next step.”</h2><p>A clear path from introducing yourself to having a useful conversation.</p></div>
+            <div className={s.journeyGrid}>
+              {steps.map(([number, title, description]) => <article className={s.journeyItem} key={number}><span className={s.stepNumber} aria-hidden="true">{number}</span><h3>{title}</h3><p>{description}</p></article>)}
+            </div>
+          </section>
+        </div>
+        <section className={s.mentorBand} id="for-mentors" tabIndex={-1} aria-labelledby="mentor-title">
+          <div className={`${s.wrap} ${s.mentorInner}`}>
+            <div><p className={s.eyebrow}>For the people who’ve been there</p><h2 id="mentor-title">Your experience could be someone else’s <em>turning point.</em></h2><p className={s.mentorDescription}>Share what you’ve learned. Help a student see the possibilities beyond their coursework.</p><Link href="/register?role=mentor" className={`${s.button} ${s.lime}`}>Join as a mentor</Link></div>
+            <div className={s.mentorPoints}>
+              {mentorPoints.map(([title, description]) => <article key={title}><span aria-hidden="true">✓</span><div><h3>{title}</h3><p>{description}</p></div></article>)}
             </div>
           </div>
+        </section>
+        <div className={s.wrap}>
+          <section className={`${s.section} ${s.faqSection}`} id="questions" tabIndex={-1} aria-labelledby="faq-title">
+            <div><p className={s.eyebrow}>A little more clarity</p><h2 className={s.title} id="faq-title">Before you take the next step.</h2><p>A few things to know about getting started with EduPulse.</p></div>
+            <div className={s.faq}>{questions.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>
+          </section>
+          <section className={s.finalCta} aria-labelledby="cta-title"><div><h2 id="cta-title">Your next chapter can start with a conversation.</h2><p>Bring your questions. Find someone to learn from.</p></div><Link href="/register?role=student" className={s.button}>Find your mentor</Link></section>
         </div>
-      </section>
-
-      <section className="bg-card py-20">
-        <div className="mx-auto max-w-5xl px-6 text-center">
-          <h2 className="text-3xl font-bold">The problem we want to solve</h2>
-
-          <p className="mt-6 text-lg text-muted">
-            Many students graduate with academic knowledge but lack industry
-            exposure, career direction and professional networks. EduPulse
-            helps close this gap through meaningful mentorship.
-          </p>
+      </main>
+      <footer className={s.footer}>
+        <div className={s.wrap}>
+          <div className={s.footerMain}><div><Brand /><p>Connecting academic learning with professional experience, one conversation at a time.</p></div><nav className={s.footerLinks} aria-label="Footer navigation"><a href="#how-it-works">How it works</a><a href="#for-mentors">For mentors</a><a href="#questions">Questions</a><Link href="/login">Log in</Link></nav></div>
+          <div className={s.footerBottom}><span>EduPulse · Student–Professional Mentoring Platform</span><span>Group 70 · The Open University of Sri Lanka</span></div>
         </div>
-      </section>
-
-      <section className="mx-auto max-w-6xl px-6 py-20">
-        <h2 className="text-center text-3xl font-bold">
-          How EduPulse works
-        </h2>
-
-        <div className="mt-12 grid gap-8 md:grid-cols-3">
-          <div className="card">
-            <h3 className="text-xl font-bold">1. Students Join</h3>
-            <p className="mt-3 text-muted">
-              Students create profiles and identify their goals.
-            </p>
-          </div>
-
-          <div className="card">
-            <h3 className="text-xl font-bold">2. Match With Mentors</h3>
-            <p className="mt-3 text-muted">
-              Students connect with professionals who match their interests.
-            </p>
-          </div>
-
-          <div className="card">
-            <h3 className="text-xl font-bold">3. Grow Together</h3>
-            <p className="mt-3 text-muted">
-              Mentorship helps students develop confidence and career skills.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <footer
-        className="bg-brand py-10 text-center"
-        style={{ color: "var(--brand-fg)" }}
-      >
-        <h2 className="text-2xl font-bold">EduPulse</h2>
-        <p className="mt-3">
-          Building stronger connections between students and professionals.
-        </p>
       </footer>
-    </main>
+    </div>
   );
 }
