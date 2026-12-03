@@ -1,9 +1,13 @@
+import Image from "next/image";
 import Link from "next/link";
 import { signOutAction } from "@/app/actions/auth";
 import { NavLink } from "@/components/NavLink";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { RealtimeBadge } from "@/components/RealtimeBadge";
+import { SessionBadge } from "@/components/SessionNotifications";
+import { Brand } from "@/components/Brand";
 import type { Role } from "@/lib/types";
+import s from "./Dashboard.module.css";
 
 const NAV: Record<Role, [string, string][]> = {
   student: [
@@ -31,15 +35,13 @@ const NAV: Record<Role, [string, string][]> = {
   ],
 };
 
-const CONTAINER = "mx-auto w-full max-w-5xl px-5 md:max-w-6xl md:px-8 lg:max-w-7xl lg:px-10";
+const TITLES: Record<Role, string> = {
+  student: "Student workspace",
+  mentor: "Mentor workspace",
+  admin: "Administration",
+};
 
-export function Shell({
-  role,
-  name,
-  meId,
-  unread = 0,
-  children,
-}: {
+export function Shell({ role, name, meId, unread = 0, children }: {
   role: Role;
   name: string;
   meId: string;
@@ -47,55 +49,59 @@ export function Shell({
   children: React.ReactNode;
 }) {
   return (
-    <>
-      <header className="sticky top-0 z-10 border-b border-line bg-card/95 backdrop-blur">
-        <div className={`${CONTAINER} flex flex-wrap items-center justify-between gap-3 py-3 md:py-4`}>
-          <div className="flex items-center gap-2">
-            <Link href={NAV[role][0][0]} className="text-xl font-extrabold text-brand md:text-2xl">
-              EduPulse
-            </Link>
-            <span className="rounded-full bg-soft px-2.5 py-0.5 text-xs font-semibold text-brand">{role}</span>
-          </div>
-          <nav aria-label="Main" className="order-3 flex w-full flex-wrap items-center gap-1 md:order-none md:w-auto">
-            {NAV[role].map(([href, label]) => (
-              <NavLink key={href} href={href}>
-                {label}
-                {label === "Messages" && <RealtimeBadge meId={meId} unread={unread} />}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-muted sm:inline">{name}</span>
+    <div className={s.workspace}>
+      <a href="#workspace-content" className={s.skip}>Skip to content</a>
+      <aside className={s.sidebar}>
+        <div>
+          <Link href={NAV[role][0][0]} className={s.logo} aria-label="EduPulse dashboard">
+            <Image src="/icon.svg" alt="" width={36} height={36} unoptimized />
+            <span>EduPulse</span>
+          </Link>
+          <p className={s.role}>{TITLES[role]}</p>
+        </div>
+
+        <nav className={s.navigation} aria-label={`${TITLES[role]} navigation`}>
+          {NAV[role].map(([href, label]) => (
+            <NavLink key={href} href={href}>
+              {label}
+              {label === "Messages" && <RealtimeBadge meId={meId} unread={unread} />}
+              {role === "mentor" && label === "Sessions" && <SessionBadge />}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className={s.account}>
+          <strong>{name}</strong>
+          <p>Signed in as {role}</p>
+        </div>
+      </aside>
+
+      <div className={s.body}>
+        <header className={s.topbar}>
+          <strong>{TITLES[role]}</strong>
+          <div className={s.controls}>
             <ThemeToggle />
             <form action={signOutAction}>
-              <button className="btn btn-outline btn-sm" type="submit">
-                Log out
-              </button>
+              <button className="btn btn-outline btn-sm" type="submit">Log out</button>
             </form>
           </div>
-        </div>
-      </header>
-      <main className={`${CONTAINER} py-6 md:py-8 lg:py-10`}>{children}</main>
-    </>
+        </header>
+        <main id="workspace-content" tabIndex={-1} className={s.main}>{children}</main>
+      </div>
+    </div>
   );
 }
 
 export function PublicTop() {
   return (
-    <header className="sticky top-0 z-10 border-b border-line bg-card/95 backdrop-blur">
-      <div className={`${CONTAINER} flex items-center justify-between py-3 md:py-4`}>
-        <Link href="/" className="text-xl font-extrabold text-brand md:text-2xl">
-          EduPulse
-        </Link>
-        <div className="flex items-center gap-2">
-          <Link href="/help" className="hidden text-sm text-muted underline sm:inline">Help</Link>
+    <header className="border-b border-line bg-card">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4">
+        <Brand />
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="/#questions" className="text-sm text-muted underline">Help</Link>
           <ThemeToggle />
-          <Link href="/login" className="btn btn-outline btn-sm">
-            Log in
-          </Link>
-          <Link href="/register" className="btn btn-sm">
-            Join EduPulse
-          </Link>
+          <Link href="/login" className="btn btn-outline btn-sm">Log in</Link>
+          <Link href="/register" className="btn btn-sm">Join EduPulse</Link>
         </div>
       </div>
     </header>
@@ -107,14 +113,27 @@ export function avatarUrl(path: string | null | undefined): string | null {
   return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${path}`;
 }
 
-export function Avatar({ name, path, size = 44 }: { name: string; path?: string | null; size?: number }) {
+export function Avatar({ name, path, size = 44 }: {
+  name: string;
+  path?: string | null;
+  size?: number;
+}) {
   const initial = name.trim().charAt(0).toUpperCase() || "?";
   const url = avatarUrl(path);
+
   if (url) {
     return (
-      <img src={url} alt="" width={size} height={size} className="flex-none rounded-full border border-line object-cover" style={{ width: size, height: size }} />
+      <img
+        src={url}
+        alt=""
+        width={size}
+        height={size}
+        className="flex-none rounded-full border border-line object-cover"
+        style={{ width: size, height: size }}
+      />
     );
   }
+
   return (
     <div
       aria-hidden
@@ -126,15 +145,37 @@ export function Avatar({ name, path, size = 44 }: { name: string; path?: string 
   );
 }
 
-export function Badge({ children, tone = "ok" }: { children: React.ReactNode; tone?: "ok" | "warn" | "bad" | "muted" }) {
-  const t = { ok: "bg-soft text-brand", warn: "bg-soft text-warn", bad: "bg-soft text-danger", muted: "bg-soft text-muted" }[tone];
-  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${t}`}>{children}</span>;
+export function Badge({ children, tone = "ok" }: {
+  children: React.ReactNode;
+  tone?: "ok" | "warn" | "bad" | "muted";
+}) {
+  const t = {
+    ok: "bg-soft text-brand",
+    warn: "bg-soft text-warn",
+    bad: "bg-soft text-danger",
+    muted: "bg-soft text-muted",
+  }[tone];
+
+  return (
+    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${t}`}>
+      {children}
+    </span>
+  );
 }
 
-export function Rating({ avg, count }: { avg: number | null | undefined; count: number | null | undefined }) {
-  if (!count || avg === null || avg === undefined) return <span className="text-xs text-muted">No reviews yet</span>;
+export function Rating({ avg, count }: {
+  avg: number | null | undefined;
+  count: number | null | undefined;
+}) {
+  if (!count || avg === null || avg === undefined) {
+    return <span className="text-xs text-muted">No reviews yet</span>;
+  }
+
   return (
-    <span className="text-sm font-semibold" aria-label={`Rated ${avg} out of 5 from ${count} review${count === 1 ? "" : "s"}`}>
+    <span
+      className="text-sm font-semibold"
+      aria-label={`Rated ${avg} out of 5 from ${count} review${count === 1 ? "" : "s"}`}
+    >
       <span className="text-warn" aria-hidden>★</span> {Number(avg).toFixed(1)}{" "}
       <span className="font-normal text-muted">({count})</span>
     </span>
@@ -149,7 +190,10 @@ export function Stars({ value }: { value: number }) {
   );
 }
 
-export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
+export function Empty({ title, children }: {
+  title: string;
+  children?: React.ReactNode;
+}) {
   return (
     <div className="card text-center">
       <p className="font-semibold">{title}</p>
