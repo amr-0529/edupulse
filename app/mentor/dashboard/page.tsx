@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/auth";
 import { getUnreadCount } from "@/lib/queries";
 import { Badge, Rating } from "@/components/Shell";
 import { durationMins, formatSlt } from "@/lib/format";
+import s from "@/components/Dashboard.module.css";
 
 export default async function MentorDashboard() {
   const me = await requireRole("mentor");
@@ -63,12 +64,9 @@ export default async function MentorDashboard() {
     redirect("/mentor/profile?incomplete=true");
   }
 
-  const pending = (conns ?? []).filter(
-    (c) => c.status === "pending"
-  ).length;
-
+  const pending = (conns ?? []).filter(c => c.status === "pending").length;
   const status = mp?.approval_status ?? "pending";
-  const ratings = (fb ?? []).map((f) => f.rating);
+  const ratings = (fb ?? []).map(f => f.rating);
 
   const avg = ratings.length
     ? Math.round(
@@ -76,247 +74,135 @@ export default async function MentorDashboard() {
       ) / 10
     : null;
 
-  const pendingSessions = (sess ?? []).filter(
-    (x) => x.status === "pending"
-  ).length;
-
-  const upcomingSessions = (sess ?? []).filter(
-    (x) => x.status === "accepted"
-  ).length;
+  const pendingSessions = (sess ?? []).filter(x => x.status === "pending").length;
+  const upcomingSessions = (sess ?? []).filter(x => x.status === "accepted").length;
 
   return (
-    <div className="max-w-5xl mx-auto">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <>
+      <div className={s.heading}>
         <div>
-          <h1 className="text-3xl font-extrabold">
-            Welcome, {me.full_name.split(" ")[0]}
-          </h1>
-
-          <p className="text-muted mt-1">
-            Manage your mentoring activities and connect with students.
-          </p>
+          <p className={s.eyebrow}>Mentor dashboard</p>
+          <h1>Welcome, {me.full_name.split(" ")[0]}</h1>
+          <p className={s.subtitle}>Manage your availability, respond to students and prepare for your sessions.</p>
         </div>
-
-        <Link href="/mentor/availability" className="btn btn-sm">
-          + Add New Availability
-        </Link>
+        <Link href="/mentor/availability" className="btn">Manage availability</Link>
       </div>
 
       {status === "pending" && (
-        <div className="card mb-6 border-warn bg-warn/5 flex items-start gap-4">
-          <div className="text-2xl pt-1">⚠️</div>
-
-          <div>
-            <h3 className="font-bold text-warn">
-              Awaiting Administrator Approval
-            </h3>
-
-            <p className="text-sm text-muted mt-1">
-              Your profile is currently under review by the admin. You will
-              not appear in student searches until approved.
-            </p>
-          </div>
-        </div>
+        <section className={`card ${s.notice}`}>
+          <h2 className="text-warn">Awaiting administrator approval</h2>
+          <p className={s.subtitle}>Your profile is under review. You will appear in student searches after approval, while accepting students.</p>
+        </section>
       )}
 
       {status === "rejected" && (
-        <div className="card mb-6 border-danger bg-danger/5 flex items-start gap-4">
-          <div className="text-2xl pt-1">🚫</div>
-
-          <div>
-            <h3 className="font-bold text-danger">
-              Application Rejected
-            </h3>
-
-            <p className="text-sm text-muted mt-1">
-              Your mentor application was not approved. Please contact the
-              EduPulse administrators for details or update your profile.
-            </p>
-          </div>
-        </div>
+        <section className={`card ${s.notice}`}>
+          <h2 className="text-danger">Application not approved</h2>
+          <p className={s.subtitle}>Contact the EduPulse administrators for details or update your professional profile.</p>
+          <Link href="/mentor/profile" className={s.statLink}>Edit profile</Link>
+        </section>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
-        <div className="card bg-gradient-to-br from-brand/10 to-transparent border-brand/20">
-          <p className="text-sm text-muted">Open Slots</p>
-          <p className="text-3xl font-extrabold text-brand">
-            {openSlots ?? 0}
-          </p>
-
-          <Link
-            href="/mentor/availability"
-            className="text-xs text-brand underline mt-1 inline-block"
-          >
-            Manage slots
-          </Link>
-        </div>
-
+      <div className={s.stats}>
         <div className="card">
-          <p className="text-sm text-muted">Pending Requests</p>
-          <p className="text-3xl font-extrabold">{pending}</p>
-
-          <Link
-            href="/mentor/requests"
-            className="text-xs text-brand underline mt-1 inline-block"
-          >
-            Review requests
-          </Link>
+          <p className={s.statLabel}>Open slots</p>
+          <p className={s.statValue}>{openSlots ?? 0}</p>
+          <Link href="/mentor/availability" className={s.statLink}>Manage slots</Link>
         </div>
-
         <div className="card">
-          <p className="text-sm text-muted">Sessions</p>
-          <p className="text-3xl font-extrabold">
-            {upcomingSessions + pendingSessions}
-          </p>
-
-          <Link
-            href="/mentor/sessions"
-            className="text-xs text-brand underline mt-1 inline-block"
-          >
-            Manage sessions
-          </Link>
+          <p className={s.statLabel}>Pending connection requests</p>
+          <p className={s.statValue}>{pending}</p>
+          <Link href="/mentor/requests" className={s.statLink}>Review requests</Link>
         </div>
-
         <div className="card">
-          <p className="text-sm text-muted">Your Rating</p>
-          <p className="text-2xl font-extrabold mt-1">
-            <Rating avg={avg} count={ratings.length} />
-          </p>
+          <p className={s.statLabel}>Upcoming and pending sessions</p>
+          <p className={s.statValue}>{upcomingSessions + pendingSessions}</p>
+          <Link href="/mentor/sessions" className={s.statLink}>Manage sessions</Link>
+        </div>
+        <div className="card">
+          <p className={s.statLabel}>Your rating</p>
+          <div className={s.statValue}><Rating avg={avg} count={ratings.length} /></div>
+          <p className={s.statDetail}>Student feedback from completed sessions.</p>
+        </div>
+        <div className="card">
+          <p className={s.statLabel}>Unread messages</p>
+          <p className={s.statValue}>{unread}</p>
+          <Link href="/mentor/messages" className={s.statLink}>Open messages</Link>
         </div>
       </div>
 
       {!mp?.accepting_students && (
-        <div className="card mb-6">
-          <p className="text-sm text-warn font-semibold">
-            You are currently hidden from discovery (not accepting students).
-          </p>
-
-          <Link
-            href="/mentor/profile"
-            className="btn btn-outline btn-sm mt-3"
-          >
-            Edit Profile
-          </Link>
-        </div>
+        <section className={`card ${s.notice}`}>
+          <h2 className="text-warn">Not accepting students</h2>
+          <p className={s.subtitle}>Your profile is currently hidden from discovery.</p>
+          <Link href="/mentor/profile" className={s.statLink}>Update your profile</Link>
+        </section>
       )}
 
-      <div
-        className={`grid gap-6 ${
-          status !== "approved" ? "md:grid-cols-2" : ""
-        }`}
-      >
+      <div className={status !== "approved" ? s.twoColumns : undefined}>
         {status !== "approved" && (
-          <div className="card">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-bold">Profile Completeness</h2>
-
+          <section className="card">
+            <div className={s.review}>
+              <h2 className={s.sectionTitle}>Profile completeness</h2>
               <Badge tone={isProfileIncomplete ? "warn" : "ok"}>
-                {5 -
-                  [
-                    !mp?.headline?.trim(),
-                    !(mp?.category_id || mp?.custom_category),
-                    (mp?.skills?.length ?? 0) === 0,
-                    !mp?.bio?.trim(),
-                    !mp?.linkedin_url?.trim(),
-                  ].filter(Boolean).length}
-                /5
+                {5 - [
+                  !mp?.headline?.trim(),
+                  !(mp?.category_id || mp?.custom_category),
+                  (mp?.skills?.length ?? 0) === 0,
+                  !mp?.bio?.trim(),
+                  !mp?.linkedin_url?.trim(),
+                ].filter(Boolean).length}/5
               </Badge>
             </div>
 
-            <ul className="space-y-2 text-sm">
-              <li
-                className={
-                  mp?.headline?.trim() ? "text-brand" : "text-muted"
-                }
-              >
+            <ul className={s.checklist}>
+              <li className={mp?.headline?.trim() ? "text-brand" : "text-muted"}>
                 {mp?.headline?.trim() ? "✓" : "○"} Headline added
               </li>
-
-              <li
-                className={
-                  mp?.category_id || mp?.custom_category
-                    ? "text-brand"
-                    : "text-muted"
-                }
-              >
-                {mp?.category_id || mp?.custom_category ? "✓" : "○"}{" "}
-                Mentoring field chosen
+              <li className={mp?.category_id || mp?.custom_category ? "text-brand" : "text-muted"}>
+                {mp?.category_id || mp?.custom_category ? "✓" : "○"} Mentoring field chosen
               </li>
-
-              <li
-                className={
-                  (mp?.skills?.length ?? 0) > 0
-                    ? "text-brand"
-                    : "text-muted"
-                }
-              >
+              <li className={(mp?.skills?.length ?? 0) > 0 ? "text-brand" : "text-muted"}>
                 {(mp?.skills?.length ?? 0) > 0 ? "✓" : "○"} At least one skill
               </li>
-
-              <li
-                className={
-                  mp?.bio?.trim() ? "text-brand" : "text-muted"
-                }
-              >
+              <li className={mp?.bio?.trim() ? "text-brand" : "text-muted"}>
                 {mp?.bio?.trim() ? "✓" : "○"} Bio written
               </li>
-
-              <li
-                className={
-                  mp?.linkedin_url?.trim() ? "text-brand" : "text-muted"
-                }
-              >
+              <li className={mp?.linkedin_url?.trim() ? "text-brand" : "text-muted"}>
                 {mp?.linkedin_url?.trim() ? "✓" : "○"} LinkedIn profile added
               </li>
             </ul>
 
-            <Link
-              href="/mentor/profile"
-              className="btn btn-outline btn-sm mt-4"
-            >
-              Edit Profile
-            </Link>
-          </div>
+            <Link href="/mentor/profile" className="btn btn-outline">Edit profile</Link>
+          </section>
         )}
 
-        <div className="card">
-          <h2 className="font-bold mb-4">Upcoming Schedule</h2>
+        <section className="card">
+          <h2 className={s.sectionTitle}>Upcoming schedule</h2>
 
-          {(sess ?? []).filter((x) => x.status === "accepted").length === 0 ? (
-            <p className="text-sm text-muted">Nothing scheduled.</p>
+          {(sess ?? []).filter(x => x.status === "accepted").length === 0 ? (
+            <p className={s.subtitle}>No confirmed sessions yet. Review incoming requests or publish your availability.</p>
           ) : (
-            <ul className="space-y-3">
+            <ul className={s.schedule}>
               {(sess ?? [])
-                .filter((x) => x.status === "accepted")
-                .map((x) => (
-                  <li
-                    key={x.id}
-                    className="flex items-start justify-between border-b border-line pb-2 last:border-0"
-                  >
+                .filter(x => x.status === "accepted")
+                .map(x => (
+                  <li key={x.id}>
                     <div>
-                      <p className="font-semibold text-sm">
-                        {formatSlt(x.starts_at)}
-                      </p>
-
-                      <p className="text-xs text-muted">
-                        {durationMins(x.starts_at, x.ends_at)} minutes
+                      <p className="font-semibold">{formatSlt(x.starts_at)}</p>
+                      <p className={s.statDetail}>
+                        Ends {formatSlt(x.ends_at)} · {durationMins(x.starts_at, x.ends_at)} minutes
                       </p>
                     </div>
-
-                    <Badge tone="ok">accepted</Badge>
+                    <Badge tone="ok">Accepted</Badge>
                   </li>
                 ))}
             </ul>
           )}
 
-          <Link
-            href="/mentor/sessions"
-            className="btn btn-outline btn-sm mt-4"
-          >
-            Manage sessions
-          </Link>
-        </div>
+          <Link href="/mentor/sessions" className={s.statLink}>Manage sessions</Link>
+        </section>
       </div>
-    </div>
+    </>
   );
 }
