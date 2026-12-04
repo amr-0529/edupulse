@@ -6,6 +6,8 @@ import { getUnreadCount } from "@/lib/queries";
 import { Badge, Rating } from "@/components/Shell";
 import { durationMins, formatSlt } from "@/lib/format";
 import s from "@/components/Dashboard.module.css";
+import ui from "@/components/AccountPages.module.css";
+import { UiIcon } from "@/components/UiIcon";
 
 export default async function MentorDashboard() {
   const me = await requireRole("mentor");
@@ -74,68 +76,124 @@ export default async function MentorDashboard() {
       ) / 10
     : null;
 
-  const pendingSessions = (sess ?? []).filter(x => x.status === "pending").length;
-  const upcomingSessions = (sess ?? []).filter(x => x.status === "accepted").length;
+  const pendingSessions = (sess ?? []).filter(
+    x => x.status === "pending"
+  ).length;
+
+  const upcomingSessions = (sess ?? []).filter(
+    x => x.status === "accepted"
+  ).length;
 
   return (
-    <>
+    <div className={ui.dashboard}>
       <div className={s.heading}>
         <div>
           <p className={s.eyebrow}>Mentor dashboard</p>
           <h1>Welcome, {me.full_name.split(" ")[0]}</h1>
-          <p className={s.subtitle}>Manage your availability, respond to students and prepare for your sessions.</p>
+          <p className={s.subtitle}>
+            Manage your availability, respond to students and prepare for your
+            sessions.
+          </p>
         </div>
-        <Link href="/mentor/availability" className="btn">Manage availability</Link>
+
+        <Link href="/mentor/availability" className="btn">
+          Manage availability
+        </Link>
       </div>
 
       {status === "pending" && (
         <section className={`card ${s.notice}`}>
           <h2 className="text-warn">Awaiting administrator approval</h2>
-          <p className={s.subtitle}>Your profile is under review. You will appear in student searches after approval, while accepting students.</p>
+          <p className={s.subtitle}>
+            Your profile is under review. You will appear in student searches
+            after approval, while accepting students.
+          </p>
         </section>
       )}
 
       {status === "rejected" && (
         <section className={`card ${s.notice}`}>
           <h2 className="text-danger">Application not approved</h2>
-          <p className={s.subtitle}>Contact the EduPulse administrators for details or update your professional profile.</p>
-          <Link href="/mentor/profile" className={s.statLink}>Edit profile</Link>
+          <p className={s.subtitle}>
+            Contact the EduPulse administrators for details or update your
+            professional profile.
+          </p>
+          <Link href="/mentor/profile" className={s.statLink}>
+            Edit profile
+          </Link>
         </section>
       )}
 
       <div className={s.stats}>
         <div className="card">
-          <p className={s.statLabel}>Open slots</p>
+          <p className={`${s.statLabel} ${ui.metricLabel}`}>
+            <UiIcon name="calendar" />
+            Open slots
+          </p>
           <p className={s.statValue}>{openSlots ?? 0}</p>
-          <Link href="/mentor/availability" className={s.statLink}>Manage slots</Link>
+          <Link href="/mentor/availability" className={s.statLink}>
+            Manage slots
+          </Link>
         </div>
+
         <div className="card">
-          <p className={s.statLabel}>Pending connection requests</p>
+          <p className={`${s.statLabel} ${ui.metricLabel}`}>
+            <UiIcon name="users" />
+            Pending connection requests
+          </p>
           <p className={s.statValue}>{pending}</p>
-          <Link href="/mentor/requests" className={s.statLink}>Review requests</Link>
+          <Link href="/mentor/requests" className={s.statLink}>
+            Review requests
+          </Link>
         </div>
+
         <div className="card">
-          <p className={s.statLabel}>Upcoming and pending sessions</p>
-          <p className={s.statValue}>{upcomingSessions + pendingSessions}</p>
-          <Link href="/mentor/sessions" className={s.statLink}>Manage sessions</Link>
+          <p className={`${s.statLabel} ${ui.metricLabel}`}>
+            <UiIcon name="calendar" />
+            Upcoming and pending sessions
+          </p>
+          <p className={s.statValue}>
+            {upcomingSessions + pendingSessions}
+          </p>
+          <Link href="/mentor/sessions" className={s.statLink}>
+            Manage sessions
+          </Link>
         </div>
+
         <div className="card">
-          <p className={s.statLabel}>Your rating</p>
-          <div className={s.statValue}><Rating avg={avg} count={ratings.length} /></div>
-          <p className={s.statDetail}>Student feedback from completed sessions.</p>
+          <p className={`${s.statLabel} ${ui.metricLabel}`}>
+            <UiIcon name="shield" />
+            Your rating
+          </p>
+          <div className={s.statValue}>
+            <Rating avg={avg} count={ratings.length} />
+          </div>
+          <p className={s.statDetail}>
+            Student feedback from completed sessions.
+          </p>
         </div>
+
         <div className="card">
-          <p className={s.statLabel}>Unread messages</p>
+          <p className={`${s.statLabel} ${ui.metricLabel}`}>
+            <UiIcon name="message" />
+            Unread messages
+          </p>
           <p className={s.statValue}>{unread}</p>
-          <Link href="/mentor/messages" className={s.statLink}>Open messages</Link>
+          <Link href="/mentor/messages" className={s.statLink}>
+            Open messages
+          </Link>
         </div>
       </div>
 
       {!mp?.accepting_students && (
         <section className={`card ${s.notice}`}>
           <h2 className="text-warn">Not accepting students</h2>
-          <p className={s.subtitle}>Your profile is currently hidden from discovery.</p>
-          <Link href="/mentor/profile" className={s.statLink}>Update your profile</Link>
+          <p className={s.subtitle}>
+            Your profile is currently hidden from discovery.
+          </p>
+          <Link href="/mentor/profile" className={s.statLink}>
+            Update your profile
+          </Link>
         </section>
       )}
 
@@ -156,24 +214,53 @@ export default async function MentorDashboard() {
             </div>
 
             <ul className={s.checklist}>
-              <li className={mp?.headline?.trim() ? "text-brand" : "text-muted"}>
+              <li
+                className={
+                  mp?.headline?.trim() ? "text-brand" : "text-muted"
+                }
+              >
                 {mp?.headline?.trim() ? "✓" : "○"} Headline added
               </li>
-              <li className={mp?.category_id || mp?.custom_category ? "text-brand" : "text-muted"}>
-                {mp?.category_id || mp?.custom_category ? "✓" : "○"} Mentoring field chosen
+
+              <li
+                className={
+                  mp?.category_id || mp?.custom_category
+                    ? "text-brand"
+                    : "text-muted"
+                }
+              >
+                {mp?.category_id || mp?.custom_category ? "✓" : "○"}{" "}
+                Mentoring field chosen
               </li>
-              <li className={(mp?.skills?.length ?? 0) > 0 ? "text-brand" : "text-muted"}>
+
+              <li
+                className={
+                  (mp?.skills?.length ?? 0) > 0
+                    ? "text-brand"
+                    : "text-muted"
+                }
+              >
                 {(mp?.skills?.length ?? 0) > 0 ? "✓" : "○"} At least one skill
               </li>
-              <li className={mp?.bio?.trim() ? "text-brand" : "text-muted"}>
+
+              <li
+                className={mp?.bio?.trim() ? "text-brand" : "text-muted"}
+              >
                 {mp?.bio?.trim() ? "✓" : "○"} Bio written
               </li>
-              <li className={mp?.linkedin_url?.trim() ? "text-brand" : "text-muted"}>
+
+              <li
+                className={
+                  mp?.linkedin_url?.trim() ? "text-brand" : "text-muted"
+                }
+              >
                 {mp?.linkedin_url?.trim() ? "✓" : "○"} LinkedIn profile added
               </li>
             </ul>
 
-            <Link href="/mentor/profile" className="btn btn-outline">Edit profile</Link>
+            <Link href="/mentor/profile" className="btn btn-outline">
+              Edit profile
+            </Link>
           </section>
         )}
 
@@ -181,7 +268,10 @@ export default async function MentorDashboard() {
           <h2 className={s.sectionTitle}>Upcoming schedule</h2>
 
           {(sess ?? []).filter(x => x.status === "accepted").length === 0 ? (
-            <p className={s.subtitle}>No confirmed sessions yet. Review incoming requests or publish your availability.</p>
+            <p className={s.subtitle}>
+              No confirmed sessions yet. Review incoming requests or publish
+              your availability.
+            </p>
           ) : (
             <ul className={s.schedule}>
               {(sess ?? [])
@@ -189,9 +279,12 @@ export default async function MentorDashboard() {
                 .map(x => (
                   <li key={x.id}>
                     <div>
-                      <p className="font-semibold">{formatSlt(x.starts_at)}</p>
+                      <p className="font-semibold">
+                        {formatSlt(x.starts_at)}
+                      </p>
                       <p className={s.statDetail}>
-                        Ends {formatSlt(x.ends_at)} · {durationMins(x.starts_at, x.ends_at)} minutes
+                        Ends {formatSlt(x.ends_at)} ·{" "}
+                        {durationMins(x.starts_at, x.ends_at)} minutes
                       </p>
                     </div>
                     <Badge tone="ok">Accepted</Badge>
@@ -200,9 +293,11 @@ export default async function MentorDashboard() {
             </ul>
           )}
 
-          <Link href="/mentor/sessions" className={s.statLink}>Manage sessions</Link>
+          <Link href="/mentor/sessions" className={s.statLink}>
+            Manage sessions
+          </Link>
         </section>
       </div>
-    </>
+    </div>
   );
 }

@@ -1,0 +1,54 @@
+.dashboard { min-width: 0; }
+.dashboard :global(.card) { box-shadow: 0 4px 16px #14372a05; }
+.metricLabel { display: flex; align-items: center; gap: 10px; font-weight: 600; line-height: 1.5; }
+.metricLabel svg { flex: 0 0 20px; color: var(--brand); }
+.split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+.split > section { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; margin: 0; }
+.side { display: grid; gap: 16px; min-width: 0; }
+.profile { min-width: 0; }
+.profileIntro { max-width: 65ch; margin: 0 0 24px; color: var(--muted); font-size: 14px; line-height: 1.7; }
+.profileGrid { display: grid; grid-template-columns: minmax(220px, .65fr) minmax(0, 1.35fr); gap: 24px; align-items: start; }
+.profileGrid > div { min-width: 0; }
+.profileGrid :global(.card) { width: 100%; max-width: none; }
+.profileGrid > div:first-child :global(.card) { margin-bottom: 0; }
+.profileForm fieldset { min-width: 0; }
+.profileForm fieldset > div:first-child :global(.label) { margin-top: 0; }
+.profileForm textarea { min-height: 128px; resize: vertical; }
+.profileForm button[type="submit"] { min-height: 44px; border-radius: 8px; background: var(--brand); color: var(--brand-fg); font-size: 14px; }
+.profileForm :global(.text-red-600) { color: var(--danger); }
+.profileForm :global(.text-emerald-700) { color: var(--brand); }
+.profileForm label:has(input[type="checkbox"]) { min-height: 44px; }
+.profileGrid label:has(input[type="file"]):focus-within { outline: 3px solid #b98116; outline-offset: 3px; }
+.auth { width: 100%; max-width: 472px; margin: 0 auto; padding: 36px 20px 48px; color: var(--ink); overflow-wrap: anywhere; }
+.authBrand { display: flex; justify-content: center; margin-bottom: 24px; text-align: center; }
+.authBrand img { width: 44px; height: 44px; object-fit: contain; }
+.authContent > form, .authContent > div { padding: 28px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: 0 8px 28px #14372a08; }
+.authContent h1 { font-size: clamp(24px, 5vw, 28px); line-height: 1.25; letter-spacing: -.035em; font-weight: 700; }
+.authContent :where(input:not([type="hidden"]), select) { min-height: 44px; min-width: 0; max-width: 100%; border-color: var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font-size: 16px; }
+.authContent input[type="password"], .authContent input[name="password"] { padding-right: 74px; }
+.authContent button { min-height: 44px; max-width: 100%; border-radius: 8px; font-size: 14px; line-height: 1.4; white-space: nowrap; }
+.authContent button[type="button"] { height: 44px; }
+.authContent button[type="button"]:hover { background: var(--soft); }
+.authContent :global(.text-emerald-700) { color: var(--brand); }
+.authContent :global(.text-zinc-600) { color: var(--muted); }
+.authContent :global(.text-red-600) { color: var(--danger); }
+.authContent a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 4px; }
+.authContent :global(.bg-emerald-700) { background: var(--brand); color: var(--brand-fg); border-radius: 8px; }
+.authContent :where(input, select)[aria-invalid="true"] { border-color: var(--danger); }
+.auth :where(a, button, input, select):focus-visible { outline: 3px solid #b98116; outline-offset: 3px; }
+:global([data-theme="dark"]) .authContent :where(input, select) { color-scheme: dark; }
+
+@media (max-width: 1199px) {
+  .profileGrid { grid-template-columns: 1fr; max-width: 760px; }
+}
+
+@media (max-width: 1099px) {
+  .split { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+  .profileGrid { gap: 16px; }
+  .auth { padding: 24px 16px 36px; }
+  .authContent > form, .authContent > div { padding: 20px; }
+  .metricLabel { gap: 8px; }
+}

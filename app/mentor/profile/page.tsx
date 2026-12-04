@@ -1,3 +1,4 @@
+import ui from "@/components/AccountPages.module.css";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { MentorProfileForm } from "@/components/ProfileForms";
@@ -44,7 +45,7 @@ export default async function MentorProfile() {
     !mp.linkedin_url?.trim();
 
   return (
-    <>
+    <div className={ui.profile}>
       <div className="mb-4 flex items-center gap-3">
         <h1 className="text-3xl font-extrabold">My profile</h1>
 
@@ -76,29 +77,41 @@ export default async function MentorProfile() {
         </div>
       )}
 
-      <AvatarUploader
-        userId={me.id}
-        name={me.full_name}
-        path={pr?.avatar_path ?? null}
-      />
+      <p className={ui.profileIntro}>
+        Keep your professional background and mentoring preferences up to date.
+      </p>
 
-      <MentorProfileForm
-        categories={(cats ?? []) as Category[]}
-        initial={{
-          fullName: me.full_name,
-          headline: mp.headline ?? "",
-          jobTitle: mp.job_title ?? "",
-          organisation: mp.organisation ?? "",
-          education: mp.education ?? "",
-          yearsExperience: mp.years_experience ?? 0,
-          categoryId: mp.category_id ?? (mp.custom_category ? "custom" : ""),
-          customCategory: mp.custom_category ?? "",
-          linkedinUrl: mp.linkedin_url ?? "",
-          skills: (mp.skills ?? []).join(", "),
-          bio: mp.bio ?? "",
-          acceptingStudents: mp.accepting_students ?? true,
-        }}
-      />
-    </>
+      <div className={ui.profileGrid}>
+        <div>
+          <AvatarUploader
+            userId={me.id}
+            name={me.full_name}
+            path={pr?.avatar_path ?? null}
+          />
+        </div>
+
+        <div className={ui.profileForm}>
+          <MentorProfileForm
+            categories={(cats ?? []) as Category[]}
+            initial={{
+              fullName: me.full_name,
+              headline: mp.headline ?? "",
+              jobTitle: mp.job_title ?? "",
+              organisation: mp.organisation ?? "",
+              education: mp.education ?? "",
+              yearsExperience: mp.years_experience ?? 0,
+              categoryId: mp.category_id ?? (
+                mp.custom_category ? "custom" : ""
+              ),
+              customCategory: mp.custom_category ?? "",
+              linkedinUrl: mp.linkedin_url ?? "",
+              skills: (mp.skills ?? []).join(", "),
+              bio: mp.bio ?? "",
+              acceptingStudents: mp.accepting_students ?? true,
+            }}
+          />
+        </div>
+      </div>
+    </div>
   );
 }
