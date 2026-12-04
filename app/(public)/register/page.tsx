@@ -1,3 +1,4 @@
+import ui from "@/components/AccountPages.module.css";
 import { Brand } from "@/components/Brand";
 import { RegisterForm } from "@/components/forms";
 
@@ -10,12 +11,12 @@ export default async function RegisterPage({
   const initialRole = sp.role === "mentor" ? "mentor" : "student";
 
   return (
-    <main className="mx-auto max-w-md px-5 py-10">
-      <div className="mb-6 text-center">
+    <main className={ui.auth}>
+      <div className={ui.authBrand}>
         <Brand stacked />
       </div>
 
-      <div>
+      <div className={ui.authContent}>
         <RegisterForm initialRole={initialRole} />
       </div>
     </main>

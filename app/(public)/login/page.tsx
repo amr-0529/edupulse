@@ -1,3 +1,4 @@
+import ui from "@/components/AccountPages.module.css";
 import { Brand } from "@/components/Brand";
 import { LoginForm } from "@/components/forms";
 
@@ -33,12 +34,12 @@ export default async function LoginPage({
   }
 
   return (
-    <main className="mx-auto max-w-md px-5 py-10">
-      <div className="mb-6 text-center">
+    <main className={ui.auth}>
+      <div className={ui.authBrand}>
         <Brand stacked />
       </div>
 
-      <div>
+      <div className={ui.authContent}>
         <LoginForm
           notice={notice}
           showVerification={sp.error === "verification"}
