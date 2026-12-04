@@ -1,0 +1,75 @@
+.page, .messages { min-width: 0; overflow-wrap: anywhere; }
+.page h2 { line-height: 1.4; }
+.page :where(form, fieldset) { min-width: 0; max-width: 100%; }
+.page :where(input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]), select, textarea) { min-width: 0; max-width: 100%; font-size: 16px; }
+.page :where(input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]), select) { min-height: 44px; }
+.page textarea { resize: vertical; }
+.page button { min-height: 44px; max-width: 100%; border-radius: 8px; white-space: normal; overflow-wrap: normal; font-size: 14px; }
+.page :global(.text-red-600), .chat :global(.text-red-600) { color: var(--danger); }
+.page :global(.text-emerald-700), .chat :global(.text-emerald-700) { color: var(--brand); }
+.page button:global(.bg-emerald-700), .chat button:global(.bg-emerald-700) { background: var(--brand); color: var(--brand-fg); }
+.page dialog, .chat dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
+.page dialog > span, .chat dialog > span { flex-wrap: wrap; }
+.page label:has(input[type="radio"]) { min-height: 44px; }
+.page fieldset > div:has(input[type="radio"]) { flex-wrap: wrap; }
+.page :where(a, button, input, select, textarea, [tabindex]):focus-visible,
+.messages :where(a, button, input, select, textarea, [tabindex]):focus-visible { outline: 3px solid #b98116; outline-offset: 3px; }
+.list { display: grid; gap: 16px; margin-top: 12px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; }
+.actions > span { max-width: 100%; min-width: 0; }
+.search { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.search input { flex: 1 1 180px; min-height: 44px; font-size: 16px; }
+.search button { flex-shrink: 0; }
+.tableRegion { max-width: 100%; overflow-x: auto; margin-top: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.tableRegion table { width: 100%; border-collapse: collapse; }
+.tableRegion th { font-size: 12px; letter-spacing: .02em; }
+.tableRegion td { line-height: 1.6; }
+.tableRegion tbody tr:hover { background: var(--soft); }
+.tableRegion:focus-visible { outline: 3px solid #b98116; outline-offset: 3px; }
+.availability form { container-type: inline-size; }
+.availability fieldset > div { grid-template-columns: minmax(0, 1fr); align-items: end; }
+.availability :where(input[type="date"], select) { height: 44px; }
+.availability select { padding-inline: 8px; }
+.availability li { padding-block: 20px; }
+.messages { display: grid; grid-template-columns: 240px minmax(0, 1fr); align-items: start; gap: 20px; }
+.messages .conversations { padding: 8px; max-height: 70dvh; overflow-y: auto; }
+.conversation { display: flex; align-items: center; gap: 10px; padding: 12px; min-height: 60px; border-radius: 9px; font-size: 14px; }
+.conversation + .conversation { margin-top: 4px; }
+.conversation:hover { background: var(--soft); }
+.conversation[aria-current="page"] { background: var(--soft); box-shadow: inset 3px 0 var(--brand); }
+.messages .chat { display: flex; flex-direction: column; min-width: 0; height: clamp(32rem, 76dvh, 44rem); padding: 0; overflow: hidden; }
+.chatHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 16px; border-bottom: 1px solid var(--line); }
+.chatPerson { display: flex; align-items: center; min-width: 0; flex: 1 1 160px; gap: 10px; }
+.chatPerson:hover { text-decoration: underline; }
+.chatStatus { flex-shrink: 0; font-size: 12px; }
+.report { padding: 4px 16px; border-bottom: 1px solid var(--line); max-height: 45%; overflow-y: auto; }
+.report button { min-height: 44px; max-width: 100%; white-space: normal; }
+.report textarea { font-size: 16px; }
+.report form > div { flex-wrap: wrap; }
+.history { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 16px; }
+.history > div + div { margin-top: 10px; }
+.bubble { max-width: 85%; min-width: 0; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.composer { padding: 12px; border-top: 1px solid var(--line); }
+.composeRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.composeRow .messageInput { width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+.composeRow .send { min-width: 72px; min-height: 44px; padding-inline: 14px; white-space: nowrap; overflow-wrap: normal; }
+:global([data-theme="dark"]) .page :where(input[type="date"], select) { color-scheme: dark; }
+
+@container (min-width: 720px) {
+  .availability fieldset > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 1199px) {
+  .messages { grid-template-columns: minmax(0, 1fr); }
+  .messages .conversations { max-height: 220px; }
+}
+
+@media (max-width: 480px) {
+  .messages { gap: 16px; }
+  .chatHeader, .history { padding: 12px; }
+  .chatPerson { flex-basis: 100%; }
+  .chatStatus { padding-left: 42px; }
+  .report { padding-inline: 12px; }
+  .composer { padding: 10px; }
+  .composeRow .send { min-width: 64px; padding-inline: 10px; }
+}

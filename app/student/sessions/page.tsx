@@ -1,3 +1,4 @@
+import ui from "@/components/Operations.module.css";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth";
@@ -6,7 +7,11 @@ import { ActionButton } from "@/components/ActionButton";
 import { FeedbackForm } from "@/components/session-ui";
 import { cancelSessionAction } from "@/app/actions/sessions";
 import { durationMins, formatSlt, safeHttpsLink } from "@/lib/format";
-import type { FeedbackRow, SessionRow, SessionStatus } from "@/lib/types";
+import type {
+  FeedbackRow,
+  SessionRow,
+  SessionStatus,
+} from "@/lib/types";
 
 const TONE: Record<SessionStatus, "ok" | "warn" | "bad" | "muted"> = {
   pending: "warn",
@@ -20,8 +25,11 @@ export default async function StudentSessions() {
   const me = await requireRole("student");
   const supabase = await createClient();
 
-  const { data, error } = await supabase.from("sessions")
-    .select("id, slot_id, student_id, mentor_id, starts_at, ends_at, topic_note, status, meeting_link, created_at")
+  const { data, error } = await supabase
+    .from("sessions")
+    .select(
+      "id, slot_id, student_id, mentor_id, starts_at, ends_at, topic_note, status, meeting_link, created_at"
+    )
     .eq("student_id", me.id)
     .order("starts_at", { ascending: false });
 
@@ -30,30 +38,40 @@ export default async function StudentSessions() {
   const names = new Map<string, string>();
 
   if (ids.length) {
-    const { data: ps } = await supabase.from("profiles")
-      .select("id, full_name").in("id", ids);
+    const { data: ps } = await supabase
+      .from("profiles")
+      .select("id, full_name")
+      .in("id", ids);
+
     (ps ?? []).forEach(p => names.set(p.id, p.full_name));
   }
 
   const fb = new Map<string, FeedbackRow>();
+
   if (sessions.length) {
-    const { data: f } = await supabase.from("feedback")
-      .select("*").in("session_id", sessions.map(s => s.id));
+    const { data: f } = await supabase
+      .from("feedback")
+      .select("*")
+      .in("session_id", sessions.map(s => s.id));
+
     ((f ?? []) as FeedbackRow[]).forEach(r => fb.set(r.session_id, r));
   }
 
   const now = new Date().getTime();
+
   const active = sessions
     .filter(s =>
       (s.status === "pending" || s.status === "accepted") &&
       new Date(s.ends_at).getTime() > now
     )
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+
   const past = sessions.filter(s => !active.includes(s));
 
   const Card = ({ s }: { s: SessionRow }) => {
     const link = safeHttpsLink(s.meeting_link);
     const f = fb.get(s.id);
+
     const canCancel =
       (s.status === "pending" || s.status === "accepted") &&
       new Date(s.starts_at).getTime() > now;
@@ -68,11 +86,13 @@ export default async function StudentSessions() {
             >
               {names.get(s.mentor_id) ?? "Mentor"}
             </Link>
+
             <p className="text-sm text-muted">
               {formatSlt(s.starts_at)} ·{" "}
               {durationMins(s.starts_at, s.ends_at)} min
             </p>
           </div>
+
           <span
             className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
               TONE[s.status] === "ok"
@@ -87,7 +107,8 @@ export default async function StudentSessions() {
         </div>
 
         <p className="mt-2 whitespace-pre-wrap text-sm">
-          <span className="text-muted">Your note: </span>{s.topic_note}
+          <span className="text-muted">Your note: </span>
+          {s.topic_note}
         </p>
 
         {(s.status === "accepted" || s.status === "completed") && (
@@ -114,23 +135,29 @@ export default async function StudentSessions() {
             Waiting for the mentor to accept or decline.
           </p>
         )}
+
         {s.status === "declined" && (
           <p className="mt-2 text-sm text-danger">
-            The mentor declined this request. You can choose another available slot.
+            The mentor declined this request. You can choose another available
+            slot.
           </p>
         )}
-        {s.status === "accepted" && new Date(s.ends_at).getTime() <= now && (
-          <p className="mt-2 text-sm text-muted">
-            Waiting for the mentor to mark this session completed.
-            Feedback becomes available afterwards.
-          </p>
-        )}
+
+        {s.status === "accepted" &&
+          new Date(s.ends_at).getTime() <= now && (
+            <p className="mt-2 text-sm text-muted">
+              Waiting for the mentor to mark this session completed.
+              Feedback becomes available afterwards.
+            </p>
+          )}
 
         {canCancel && (
           <div className="mt-3">
             <ActionButton
               variant="outline"
-              label={s.status === "pending" ? "Cancel request" : "Cancel session"}
+              label={
+                s.status === "pending" ? "Cancel request" : "Cancel session"
+              }
               pendingLabel="Cancelling."
               confirmText="Cancel this session? The time slot will reopen for other students."
               action={cancelSessionAction.bind(null, s.id)}
@@ -155,11 +182,12 @@ export default async function StudentSessions() {
   };
 
   return (
-    <>
+    <div className={ui.page}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-extrabold">My sessions</h1>
         <SessionRefresh />
       </div>
+
       <p className="mt-2 text-sm text-muted">
         Check here for accepted or declined requests.
         Refresh status after the mentor responds.
@@ -172,7 +200,8 @@ export default async function StudentSessions() {
       )}
 
       <h2 className="mt-6 text-xl font-bold">Upcoming and pending</h2>
-      <div className="mt-3 space-y-3">
+
+      <div className={ui.list}>
         {active.length === 0 && (
           <div className="card text-center">
             <p className="font-semibold">No upcoming sessions</p>
@@ -185,18 +214,21 @@ export default async function StudentSessions() {
             </p>
           </div>
         )}
+
         {active.map(s => <Card key={s.id} s={s} />)}
       </div>
 
       <h2 className="mt-8 text-xl font-bold">Past and closed</h2>
-      <div className="mt-3 space-y-3">
+
+      <div className={ui.list}>
         {past.length === 0 && (
           <div className="card text-center">
             <p className="font-semibold">No past sessions yet</p>
           </div>
         )}
+
         {past.map(s => <Card key={s.id} s={s} />)}
       </div>
-    </>
+    </div>
   );
 }
