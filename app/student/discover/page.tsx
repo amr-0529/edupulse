@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Form from "next/form";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth";
 import { sanitizeSearch } from "@/lib/validation";
@@ -24,39 +25,52 @@ export default async function Discover({ searchParams }: { searchParams: Promise
 
   const rangeError = min !== null && max !== null && min > max ? "Minimum experience cannot be greater than maximum." : null;
 
-  const { data: cats } = await supabase.from("categories").select("id, name, is_active").eq("is_active", true).order("name");
+  let query = supabase
+    .from("mentor_directory")
+    .select("*", { count: "exact" });
 
-  let mentors: MentorCard[] = [];
-  let total = 0;
-  let loadError = false;
-
-  if (!rangeError) {
-    let query = supabase.from("mentor_directory").select("*", { count: "exact" });
-    
-    // Search across standard fields AND the new custom_category field
-    if (q) {
-      query = query.or(
-        `full_name.ilike.%${q}%,headline.ilike.%${q}%,category_name.ilike.%${q}%,skills_text.ilike.%${q}%,custom_category.ilike.%${q}%`
-      );
-    }
-    
-    if (cat) query = query.eq("category_id", cat);
-    if (min !== null) query = query.gte("years_experience", min);
-    if (max !== null) query = query.lte("years_experience", max);
-    
-    query = sort === "name" 
-      ? query.order("full_name")
-      : sort === "experience" 
-        ? query.order("years_experience", { ascending: false })
-        : sort === "rating" 
-          ? query.order("avg_rating", { ascending: false, nullsFirst: false }).order("review_count", { ascending: false })
-          : query.order("created_at", { ascending: false });
-          
-    const { data, count, error } = await query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
-    if (error) loadError = true;
-    mentors = (data ?? []) as MentorCard[];
-    total = count ?? 0;
+  if (q) {
+    query = query.or(
+      `full_name.ilike.%${q}%,headline.ilike.%${q}%,category_name.ilike.%${q}%,skills_text.ilike.%${q}%,custom_category.ilike.%${q}%`
+    );
   }
+
+  if (cat) query = query.eq("category_id", cat);
+  if (min !== null) query = query.gte("years_experience", min);
+  if (max !== null) query = query.lte("years_experience", max);
+
+  query =
+    sort === "name"
+      ? query.order("full_name")
+      : sort === "experience"
+        ? query.order("years_experience", { ascending: false })
+        : sort === "rating"
+          ? query
+              .order("avg_rating", {
+                ascending: false,
+                nullsFirst: false,
+              })
+              .order("review_count", { ascending: false })
+          : query.order("created_at", { ascending: false });
+
+  const [categoryResult, mentorResult] = await Promise.all([
+    supabase
+      .from("categories")
+      .select("id, name, is_active")
+      .eq("is_active", true)
+      .order("name"),
+    rangeError
+      ? Promise.resolve({ data: null, count: 0, error: null })
+      : query.range(
+          (page - 1) * PAGE_SIZE,
+          page * PAGE_SIZE - 1
+        ),
+  ]);
+
+  const cats = categoryResult.data;
+  const mentors = (mentorResult.data ?? []) as MentorCard[];
+  const total = mentorResult.count ?? 0;
+  const loadError = Boolean(mentorResult.error);
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const link = (p: number) => {
@@ -74,7 +88,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
     <>
       <h1 className="text-3xl font-extrabold">Explore mentors who can guide your journey</h1>
       
-      <form method="get" className="card mt-4 grid gap-3 md:grid-cols-6">
+      <Form key={JSON.stringify([q, cat, min, max, sort])} action="/student/discover" className="card mt-4 grid gap-3 md:grid-cols-6">
         <div className="md:col-span-2">
           <label className="label mt-0" htmlFor="q">Search</label>
           <input id="q" name="q" defaultValue={q} maxLength={100} className="input" placeholder="Name, skill, role or field" />
@@ -109,7 +123,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
           <button className="btn" type="submit">Search</button>
           <Link href="/student/discover" className="btn btn-outline">Clear all filters</Link>
         </div>
-      </form>
+      </Form>
 
       {rangeError && <p className="field-error mt-4" role="alert">{rangeError}</p>}
       
