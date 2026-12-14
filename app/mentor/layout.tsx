@@ -2,7 +2,7 @@ import { Shell } from "@/components/Shell";
 import { SessionNotifications, SessionNotice } from "@/components/SessionNotifications";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { getUnreadCount } from "@/lib/queries";
+import { getCachedUnreadCount } from "@/lib/queries";
 
 export default async function MentorLayout({ children }: {
   children: React.ReactNode;
@@ -11,7 +11,7 @@ export default async function MentorLayout({ children }: {
   const db = await createClient();
 
   const [unread, requests] = await Promise.all([
-    getUnreadCount(db, profile.id),
+    getCachedUnreadCount(profile.id),
     db.from("sessions")
       .select("id", { count: "exact", head: true })
       .eq("mentor_id", profile.id)

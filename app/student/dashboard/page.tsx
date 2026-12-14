@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getCachedUnreadCount } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth";
 import s from "@/components/Dashboard.module.css";
@@ -9,13 +10,9 @@ export default async function StudentDashboard() {
   const me = await requireRole("student");
   const supabase = await createClient();
 
-  const [{ data: conns }, { count: unread }] = await Promise.all([
+  const [{ data: conns }, unread] = await Promise.all([
     supabase.from("connections").select("id, status").eq("student_id", me.id),
-    supabase
-      .from("messages")
-      .select("id", { count: "exact", head: true })
-      .is("read_at", null)
-      .neq("sender_id", me.id),
+    getCachedUnreadCount(me.id),
   ]);
 
   const pending = (conns ?? []).filter(c => c.status === "pending").length;

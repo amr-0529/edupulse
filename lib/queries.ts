@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** PostgREST returns an object or a one-element array depending on relationship; normalise. */
@@ -17,3 +19,8 @@ export async function getUnreadCount(
     .neq("sender_id", userId);
   return count ?? 0;
 }
+
+/** Share one unread count within a Server Component request. */
+export const getCachedUnreadCount = cache(async (userId: string): Promise<number> => {
+  return getUnreadCount(await createClient(), userId);
+});

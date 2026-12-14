@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth";
-import { getUnreadCount } from "@/lib/queries";
+import { getCachedUnreadCount } from "@/lib/queries";
 import { Badge, Rating } from "@/components/Shell";
 import { durationMins, formatSlt } from "@/lib/format";
 import s from "@/components/Dashboard.module.css";
@@ -39,7 +39,7 @@ export default async function MentorDashboard() {
       .eq("status", "open")
       .gt("ends_at", new Date().toISOString()),
 
-    getUnreadCount(supabase, me.id),
+    getCachedUnreadCount(me.id),
 
     supabase
       .from("sessions")
